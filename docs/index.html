@@ -4,44 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket Brain: a pet robot that uses an iPhone as its head</title>
-<meta name="description" content="A small wheeled pet robot with one hand. Its head and brain is an iPhone 16 Pro. An open research project with measured results.">
+<meta name="description" content="A small wheeled pet robot with one hand. Its head and brain is an iPhone 16 Pro. An open research project with measured results, simulation films and an interactive 3D model.">
 <style>
   :root {
     --desk: #eef1f4; --sheet: #ffffff; --ink: #16202b; --quiet: #5a6877; --rule: #cfd6de;
-    --screen: #000000; --glow: #6fe3ff; --link: #1f55d6; --marker: #ffd84a; --sim: #dbe7ff;
+    --screen: #000000; --glow: #6fe3ff; --link: #1f55d6; --marker: #ffd84a; --sim: #dbe7ff; --real: #e3f6e9;
+    --better: #1d7a46; --worse: #b3361f;
     --round: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
     --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
   body { margin: 0; background: var(--desk); color: var(--ink); font: 17px/1.55 var(--text); }
   a { color: var(--link); text-underline-offset: 3px; }
-  a:focus-visible, button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
   img, video { max-width: 100%; display: block; }
   .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
   h1, h2, h3 { font-family: var(--round); letter-spacing: -.015em; margin: 0; }
   h1 { font-size: clamp(38px, 5.6vw, 68px); line-height: 1.04; font-weight: 800; }
-  h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.1; font-weight: 800; max-width: 20ch; }
+  h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.1; font-weight: 800; max-width: 22ch; }
   h3 { font-size: 20px; font-weight: 700; }
   p { margin: 0; max-width: 68ch; }
   .lede { color: var(--quiet); margin-top: 12px; }
   mark { background: linear-gradient(transparent 55%, var(--marker) 55%); color: inherit; padding: 0 2px; }
+  code { font: 15px ui-monospace, "SF Mono", Menlo, monospace; }
 
-  .top { display: flex; gap: 24px; align-items: center; padding: 18px 0; font-size: 15px; }
-  .top b { font: 800 20px var(--round); margin-right: auto; }
-  .top a { color: var(--ink); text-decoration: none; }
-  .top a:hover { text-decoration: underline; }
-  .top .links { display: flex; gap: 22px; overflow-x: auto; white-space: nowrap; }
+  /* navigation */
+  .nav { position: sticky; top: 0; z-index: 10; background: rgba(238, 241, 244, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule); }
+  .nav .wrap { display: flex; gap: 24px; align-items: center; height: 56px; font-size: 15px; }
+  .nav b { font: 800 20px var(--round); margin-right: auto; white-space: nowrap; }
+  .nav .links { display: flex; gap: 20px; overflow-x: auto; white-space: nowrap; }
+  .nav a { color: var(--ink); text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
 
-  .hero { display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center; padding: 36px 0 64px; }
+  /* hero */
+  .hero { display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center; padding-top: 48px; padding-bottom: 40px; }
   .hero p.say { font-size: 20px; margin: 22px 0; color: var(--quiet); }
   .truth { border-left: 6px solid var(--marker); padding: 4px 0 4px 16px; font-size: 16px; }
   .go { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
-  .go a { font: 700 16px var(--round); padding: 12px 20px; border-radius: 14px; text-decoration: none; background: var(--ink); color: #fff; }
-  .go a + a { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+  .go a { font: 700 16px var(--round); padding: 11px 18px; border-radius: 14px; text-decoration: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+  .go a.main { background: var(--ink); color: #fff; box-shadow: none; }
 
   /* the phone: the one loud thing on the page */
-  .phone { justify-self: center; width: min(300px, 78vw); aspect-ratio: 71.5 / 149.6; background: var(--screen); border-radius: 44px;
+  .phone { justify-self: center; width: min(280px, 74vw); aspect-ratio: 71.5 / 149.6; background: var(--screen); border-radius: 44px;
     box-shadow: 0 0 0 7px #2a3340, 0 0 0 9px #8f9aa6, 0 40px 60px -30px rgba(22, 32, 43, .55); position: relative; overflow: hidden; }
   .phone::before { content: ""; position: absolute; top: 14px; left: 50%; width: 30%; height: 22px; transform: translateX(-50%); background: #0c0f13; border-radius: 12px; }
   .face { position: absolute; inset: 0; display: grid; place-items: center; }
@@ -57,60 +62,82 @@
   .feel { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 14px; }
   .feel button { font: 600 12.5px var(--round); color: #cfe9f2; background: #10161d; border: 1px solid #2a3642; border-radius: 999px; padding: 5px 10px; cursor: pointer; }
   .feel button[aria-pressed="true"] { background: var(--glow); color: #00222c; border-color: var(--glow); }
-  .phone-note { text-align: center; font-size: 14px; color: var(--quiet); margin: 16px auto 0; max-width: 300px; }
+  .phone-note { text-align: center; font-size: 14px; color: var(--quiet); margin: 16px auto 0; max-width: 280px; }
 
+  /* sections */
   section { padding: 64px 0; }
   .sheet { background: var(--sheet); }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; align-items: start; margin-top: 30px; }
-  .thirds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 30px; }
+  .thirds { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 48px; margin-top: 30px; }
   .thirds p { color: var(--quiet); margin-top: 8px; font-size: 16px; }
+  .teaser { padding-bottom: 56px; }
+  .teaser video { border-radius: 14px; width: 100%; background: #111; }
+  .teaser figcaption { margin-top: 10px; }
+
+  /* tags: where a number comes from */
+  .tag { display: inline-block; font-size: 13px; line-height: 1.3; padding: 3px 9px; border-radius: 6px; background: var(--real); white-space: nowrap; color: var(--ink); }
+  .tag.sim { background: var(--sim); }
+  .tag.old { background: #eceff3; color: var(--quiet); }
 
   /* brain layers: a real order, so they are numbered */
   .stack { margin-top: 30px; border-top: 2px solid var(--ink); }
-  .stack div { display: grid; grid-template-columns: 44px 150px 1fr 150px; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .stack div { display: grid; grid-template-columns: 44px 150px 1fr 170px; gap: 16px; padding: 13px 12px; border-bottom: 1px solid var(--rule); align-items: baseline; }
   .stack i { font: 800 22px var(--round); font-style: normal; }
   .stack b { font: 700 18px var(--round); }
   .stack span { color: var(--quiet); }
   .stack em { font-style: normal; font-size: 14.5px; text-align: right; }
   .where-body { background: #e9ecef; } .where-phone { background: #f3fbfe; } .where-mac { background: #fff9e3; }
-  .stack div { padding-left: 12px; padding-right: 12px; }
 
-  /* results: one list, numbers highlighted like a marker on a lab sheet */
-  .results { margin-top: 30px; border-top: 2px solid var(--ink); }
-  .results div { display: grid; grid-template-columns: 190px 1fr 150px; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
-  .results strong { font: 800 28px var(--round); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* results: one list per kind of evidence */
+  .results { margin-top: 18px; border-top: 2px solid var(--ink); }
+  .results div { display: grid; grid-template-columns: 200px 1fr 170px; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .results strong { font: 800 27px var(--round); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .results small { display: block; color: var(--quiet); font-size: 15px; }
-  .src { font-size: 13.5px; justify-self: end; padding: 3px 10px; border-radius: 6px; background: #e3f6e9; }
-  .src.sim { background: var(--sim); }
+  .results .tag { justify-self: end; }
+  .group-title { margin-top: 40px; display: flex; gap: 12px; align-items: baseline; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; margin-top: 22px; font-size: 16px; }
+  th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--quiet); font-size: 14.5px; border-bottom: 2px solid var(--ink); }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .better, .worse, .same { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .better { color: var(--better); } .worse { color: var(--worse); } .same { color: var(--quiet); }
+  .scroll { overflow-x: auto; }
+  .register td:first-child { font-weight: 700; white-space: nowrap; }
+  .register td:nth-child(3) { color: var(--quiet); font-size: 14.5px; }
 
   .bars { margin-top: 14px; }
   .bars div { display: grid; grid-template-columns: 170px 1fr 48px; gap: 10px; align-items: center; padding: 5px 0; font-size: 15px; }
   .bars span { height: 16px; background: #c5ced8; border-radius: 3px; display: block; }
   .bars .us { font-weight: 700; } .bars .us span { background: var(--ink); }
   .bars code { font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
-  table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 16px; }
-  th, td { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--rule); }
-  th { font-weight: 600; color: var(--quiet); font-size: 14.5px; border-bottom: 2px solid var(--ink); }
-  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+  /* figures and films */
   figure { margin: 0; }
   figure img, figure video { border-radius: 10px; width: 100%; background: #dfe4ea; }
-  figcaption { font-size: 14.5px; color: var(--quiet); padding-top: 9px; max-width: 60ch; }
-  .films { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; margin-top: 30px; }
-  .films .small { display: grid; gap: 22px; }
-  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 30px; counter-reset: s; }
+  figcaption { font-size: 14.5px; color: var(--quiet); padding-top: 9px; max-width: 68ch; }
+  figcaption .tag { margin-right: 6px; }
+  .films { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 24px; margin-top: 30px; }
+  .films .wide { grid-column: 1 / -1; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 22px; counter-reset: s; }
   .steps figure img { aspect-ratio: 4 / 3; object-fit: cover; }
   .steps figcaption::before { counter-increment: s; content: counter(s) ". "; font-weight: 700; color: var(--ink); }
 
-  .days { margin-top: 30px; display: grid; gap: 0; border-left: 2px solid var(--ink); }
-  .days div { padding: 0 0 26px 24px; position: relative; }
-  .days div::before { content: ""; position: absolute; left: -8px; top: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--marker); border: 2px solid var(--ink); }
-  .days b { font: 700 18px var(--round); display: block; }
-  .days p { color: var(--quiet); font-size: 16px; }
+  /* the 3D model, loaded on request */
+  .embed { position: relative; margin-top: 30px; border-radius: 14px; overflow: hidden; background: #e6efe0; aspect-ratio: 16 / 9; }
+  .embed img { width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+  .embed button { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 700 17px var(--round); padding: 14px 22px;
+    border-radius: 14px; border: 0; background: var(--ink); color: #fff; cursor: pointer; }
+  .embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
   .broken { background: var(--ink); color: #fff; }
   .broken .lede { color: #b8c4d0; }
+  .broken a { color: #9cc3ff; }
   .broken ul { margin: 28px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 44px; }
   .broken li { padding: 12px 0; border-top: 1px solid #3a4756; break-inside: avoid; }
+  .broken figcaption { color: #b8c4d0; }
+  pre { background: var(--ink); color: #e8eef4; padding: 18px 20px; border-radius: 12px; overflow-x: auto; margin: 22px 0 0; font-size: 15px; line-height: 1.6; }
   footer { padding: 44px 0 70px; color: var(--quiet); font-size: 15px; }
   footer p + p { margin-top: 8px; }
 
@@ -118,25 +145,28 @@
     .hero, .pair, .films, .thirds { grid-template-columns: 1fr; }
     .steps { grid-template-columns: 1fr 1fr; }
     .stack div { grid-template-columns: 34px 1fr; } .stack span, .stack em { grid-column: 2; text-align: left; }
-    .results div { grid-template-columns: 1fr; gap: 4px; } .src { justify-self: start; }
-    .broken ul { columns: 1; } .top .links a:not(:last-child) { display: none; }
+    .results div { grid-template-columns: 1fr; gap: 4px; } .results .tag { justify-self: start; }
+    .broken ul { columns: 1; } .nav .links a:not(:last-child) { display: none; }
+    .embed { aspect-ratio: 4 / 5; }
   }
   @media (prefers-reduced-motion: reduce) { .eyes, .eye { transition: none; } html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
 
-<div class="wrap top"><b>Pocket Brain</b>
-  <div class="links"><a href="#brain">Brain</a><a href="#numbers">Numbers</a><a href="#experiments">Experiments</a><a href="#sim">Simulator</a>
-    <a href="#body">Body</a><a href="#broken">Limitations</a><a href="https://github.com/Naveeniitd/pocket-brain">GitHub</a></div></div>
+<nav class="nav"><div class="wrap"><b>Pocket Brain</b>
+  <div class="links"><a href="#results">Results</a><a href="#body">Body</a><a href="#films">Films</a><a href="#experiments">Experiments</a>
+    <a href="#limits">Limitations</a><a href="https://github.com/Naveeniitd/pocket-brain">Code</a></div></div></nav>
 
 <header class="wrap hero">
   <div>
     <h1>A pet robot that uses an iPhone as its head.</h1>
     <p class="say">A small wheeled body with one hand. The phone is its face, eyes, ears, voice and fast brain. A laptop on the same
       Wi-Fi is its slow brain. It talks in English and Hindi, shows feelings, looks at its person and uses its hand.</p>
-    <p class="truth"><b>Status.</b> The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and validated in simulation. Hardware integration is in progress.</p>
-    <div class="go"><a href="https://github.com/Naveeniitd/pocket-brain">Read the code</a><a href="#sim">Watch it in the simulator</a></div>
+    <p class="truth"><b>Status.</b> The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and tested
+      in simulation, and every number says where it comes from. Hardware integration is in progress.</p>
+    <div class="go"><a class="main" href="https://github.com/Naveeniitd/pocket-brain">Code</a><a href="viewer/">3D model</a>
+      <a href="#films">Films</a><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md">Experiment register</a></div>
   </div>
   <div>
     <div class="phone" id="phone" aria-label="A drawing of the pet's face on a phone. The eyes follow your pointer.">
@@ -146,12 +176,18 @@
         <button aria-pressed="false" data-f="curious">curious</button><button aria-pressed="false" data-f="surprised">surprised</button>
         <button aria-pressed="false" data-f="love">love</button><button aria-pressed="false" data-f="sleepy">sleepy</button></div>
     </div>
-    <p class="phone-note">Move your pointer: it looks at you. This is a drawing for this page; the faces the real app shows are further down.</p>
+    <p class="phone-note">Move your pointer: it looks at you. A drawing for this page; the faces the real app shows are under Results.</p>
   </div>
 </header>
 
+<figure class="wrap teaser">
+  <video id="teaser" muted loop playsinline preload="metadata" poster="teaser.jpg" src="teaser.mp4" aria-label="The simulated robot picks up small things and puts them in a row"></video>
+  <figcaption><span class="tag sim">Simulated, current body</span>The robot tidies small things into a row in a photographed room: physics with
+    real part weights, the arm placed from known positions, played at 1.5 times speed. The full film is under <a href="#films">Films</a>.</figcaption>
+</figure>
+
 <section class="sheet"><div class="wrap">
-  <h2>Three questions this project works on</h2>
+  <h2>Four questions this project works on</h2>
   <div class="thirds">
     <div><h3>How far can a phone go as a robot's brain?</h3><p>A phone already has two good cameras, LiDAR, position tracking, microphones,
       a speaker, a screen and a chip that runs neural networks. What stays on it, and what moves to a bigger computer nearby?</p></div>
@@ -159,10 +195,54 @@
       needed. Does that save time, heat and battery without missing anything?</p></div>
     <div><h3>Can it feel alive?</h3><p>Answering before you finish your sentence, reacting with its face in under half a second, knowing
       when you have stopped talking.</p></div>
+    <div><h3>Can a body be designed by testing it first?</h3><p>Every body change is run through the same simulated tests before anything
+      is fabricated, and what gets better and what gets worse are both reported.</p></div>
   </div>
 </div></section>
 
-<section id="brain"><div class="wrap">
+<section id="results"><div class="wrap">
+  <h2>Results</h2>
+  <p class="lede">Each result is tagged with where it was measured. Methods, baselines and runs are in the
+    <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md">experiment register</a>.</p>
+
+  <div class="group-title"><h3>On the real phone</h3><span class="tag">real phone</span></div>
+  <div class="results">
+    <div><strong><mark>1.6 to 1.8 s</mark></strong><p>From your last word to its first sound<small>Talking, end to end, with the laptop brain over Wi-Fi.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>0.4 to 0.5 s</mark></strong><p>Its face reacts before its words<small>The feeling is known about half a second after the question.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>7 of 7</mark></strong><p>Knows when you have finished speaking<small>Finished sentences ended in 0.36 to 0.86 s. Unfinished ones were kept open 4 of 5 times.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>2.0 to 3.4 s</mark></strong><p>Answers a question about what is in front of it<small>One 448 px camera picture goes with the question. The answers matched the pictures.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>16 of 17</mark></strong><p>Turns ended correctly in a real conversation<small>Median 2.07 s to first sound across 17 turns.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>11 of 12</mark></strong><p>Recovers after one slow laptop answer<small>One of 12 typed lines is made to wait 6 s: that line is answered by the phone, the other 11 by the laptop brain (2 of 12 before the change).</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>28 ms</mark></strong><p>What the phone-to-laptop link costs<small>Median added delay over Wi-Fi.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>50 ms</mark></strong><p>Bluetooth round trip, phone to board<small>Median over three 60 s runs to a stand-in board on a laptop; 95th percentile 82 to 85 ms. Every command frame sent was accepted, and a staged 1 s silence stopped the wheels.</small></p><span class="tag sim">real phone, stand-in board</span></div>
+    <div><strong><mark>0.39 cm</mark></strong><p>Camera poses of a room scan, checked against LiDAR depth<small>One walk with the phone gives a copy of an indoor room for the simulator; the simulated robot drove 20 of 20 times without entering walls or furniture. A Gaussian splat of the room renders held-out views at 24.2 dB PSNR, below the 25 dB target.</small></p><span class="tag sim">real phone scan, simulated robot</span></div>
+  </div>
+
+  <div class="group-title"><h3>In simulation and protocol tests</h3><span class="tag sim">simulated</span></div>
+  <div class="results">
+    <div><strong><mark>222 to 210 mm</mark></strong><p>A narrower body, same picks<small>Arm mount moved from 70 to 35 mm off the centre line. Clear pick spots 58 to 66; 60 of 60 things picked, carried and put down; the left wheel's share of the weight 6.4 to 10.8 %; 3 mm cables and steps still crossed; 0 of 200 unsafe commands leave the desk. What got worse is listed under <a href="#body">Body</a>.</small></p><span class="tag sim">simulated</span></div>
+    <div><strong><mark>0 of 200</mark></strong><p>Drives off the desk, with the edge reflex<small>200 unsafe commands on a simulated desk: 174 leave the desk without the reflex, 0 with four look-down sensors. The rule is the motor board's C code; the sensors are modelled.</small></p><span class="tag sim">simulated</span></div>
+    <div><strong><mark>0.32 s</mark></strong><p>Wheels at rest after the command link drops<small>The motor board's control loop parses command frames, caps the speed and applies the reflex: 0 of 200 unsafe commands leave the desk. Its parser accepts 0 of 995 corrupted frames and 99.5 % of 19,005 intact ones.</small></p><span class="tag sim">simulated</span></div>
+    <div><strong><mark>17 of 17</mark></strong><p>Servo messages match the published examples<small>The servo code reproduces the published reference packets byte for byte and accepts 0 of 1500 corrupted replies on an emulated bus.</small></p><span class="tag sim">protocol test</span></div>
+    <div><strong><mark>9 of 10</mark></strong><p>The phone points, the arm picks<small>The real phone films the simulator on a screen and points. The simulated arm picks.</small></p><span class="tag sim">real phone, simulated arm</span></div>
+    <div><strong><mark>12 of 12</mark></strong><p>Points at the thing you name, from its own low view<small>Simulator pictures of scanned real things, both the phone's model and the laptop's. With plain shapes instead it was 5 and 6 of 12.</small></p><span class="tag sim">real phone, simulated scene</span></div>
+    <div><strong><mark>46 %</mark></strong><p>Of the ESP32's program flash used<small>The motor-board program (Bluetooth LE and the control loop) compiles: 604 kB of 1,311 kB flash, 37 kB of 328 kB RAM. Compile check only.</small></p><span class="tag sim">compile check</span></div>
+    <div><strong><mark>0.1 to 0.4 mm</mark></strong><p>Arm reach error<small>Inside the usable area.</small></p><span class="tag sim">simulated</span></div>
+  </div>
+
+  <div class="pair">
+    <figure><img src="pet-faces.png" alt="The faces the app shows" loading="lazy" style="max-height:560px;object-fit:contain">
+      <figcaption><span class="tag">real phone</span>The faces the real app shows. The model picks the feeling with every answer.</figcaption></figure>
+    <div><h3>How the numbers are made</h3>
+      <p class="lede">The phone is propped in front of the laptop's screen. Tests show their own scenes full-screen, so the camera sees
+        known content, and the app writes one line of data per event.</p>
+      <p class="lede">Each experiment is written down before it runs: the claim, the result that would prove it wrong, and the
+        baseline. Benchmarks use public datasets. A change counts only against a baseline run under the same conditions, and
+        hardware-free tests run on every push.</p></div>
+  </div>
+</div></section>
+
+<section class="sheet" id="brain"><div class="wrap">
   <h2>The brain, in seven layers</h2>
   <p class="lede">Each layer runs at its own pace and logs its own delay. Layer 0 must keep the robot safe with the phone's models and the laptop switched off.</p>
   <div class="stack">
@@ -176,34 +256,105 @@
   </div>
 </div></section>
 
-<section class="sheet" id="numbers"><div class="wrap">
-  <h2>Results</h2>
-  <p class="lede">Measured on the real phone unless marked otherwise.</p>
-  <div class="results">
-    <div><strong><mark>1.6 to 1.8 s</mark></strong><p>From your last word to its first sound<small>Talking, end to end, with the laptop brain over Wi-Fi.</small></p><span class="src">real phone</span></div>
-    <div><strong><mark>0.4 to 0.5 s</mark></strong><p>Its face reacts before its words<small>The feeling is known about half a second after the question.</small></p><span class="src">real phone</span></div>
-    <div><strong><mark>7 of 7</mark></strong><p>Knows when you have finished speaking<small>Finished sentences ended in 0.36 to 0.86 s. Unfinished ones were kept open 4 of 5 times.</small></p><span class="src">real phone</span></div>
-    <div><strong><mark>2.0 to 3.4 s</mark></strong><p>Answers a question about what is in front of it<small>One 448 px camera picture goes with the question. The answers matched the pictures.</small></p><span class="src">real phone</span></div>
-    <div><strong><mark>16 of 17</mark></strong><p>Turns ended correctly in a real conversation<small>Median 2.07 s to first sound across 17 turns.</small></p><span class="src">real phone</span></div>
-    <div><strong><mark>28 ms</mark></strong><p>What the phone-to-laptop link costs<small>Median added delay over Wi-Fi.</small></p><span class="src">real phone</span></div>
-    <div><strong><mark>9 of 10</mark></strong><p>The phone points, the arm picks<small>The real phone films the simulator on a screen and points. The simulated arm picks.</small></p><span class="src sim">real phone, simulated arm</span></div>
-    <div><strong><mark>12 of 12</mark></strong><p>Points at the thing you name, seen from its own low view<small>Simulator pictures of scanned real things, both the phone's model and the laptop's. With plain shapes instead it was 5 and 6 of 12.</small></p><span class="src sim">real phone, simulated scene</span></div>
-    <div><strong><mark>0 of 200</mark></strong><p>Drives off the desk, with the edge reflex<small>200 unsafe commands on a simulated desk: 174 leave the desk without the reflex, 0 with four look-down sensors. The rule is the motor board's C code; the sensors are modelled.</small></p><span class="src sim">simulated</span></div>
-    <div><strong><mark>0.32 s</mark></strong><p>Wheels at rest after the command link drops<small>The motor board's control loop parses command frames, caps the speed and applies the reflex. With the simulated robot as its body, 0 of 200 unsafe commands leave the desk, and 0 of 995 corrupted frames are accepted.</small></p><span class="src sim">simulated</span></div>
-    <div><strong><mark>50 ms</mark></strong><p>Bluetooth round trip, phone to board<small>Median over three 60 s runs to a stand-in board on a laptop; 95th percentile 82 to 85 ms. Every command frame sent was accepted, and a staged 1 s silence stopped the wheels.</small></p><span class="src sim">real phone, stand-in board</span></div>
-    <div><strong><mark>17 of 17</mark></strong><p>Servo messages match the published examples<small>The motor board's servo code reproduces the published reference packets byte for byte and accepts 0 of 1500 corrupted replies on an emulated bus.</small></p><span class="src sim">protocol test</span></div>
-    <div><strong><mark>0.39 cm</mark></strong><p>Camera poses of a room scan, checked against LiDAR depth<small>One walk with the phone gives a copy of an indoor room for the simulator. The simulated robot drove 20 of 20 times without entering walls or furniture. A Gaussian splat trained on the laptop renders held-out views at 24.2 dB PSNR, below the 25 dB target.</small></p><span class="src sim">real phone scan, simulated robot</span></div>
-    <div><strong><mark>222 to 210 mm</mark></strong><p>A narrower body, checked before anything is printed<small>The arm mount moved to 35 mm from the centre line. The CAD and the simulator share the sizes: clear pick spots 58 to 66, 60 of 60 things picked, carried and put down, 3 mm cables and steps still crossed, 0 of 200 unsafe commands off the desk.</small></p><span class="src sim">simulated</span></div>
-    <div><strong><mark>0.1 to 0.4 mm</mark></strong><p>Arm reach error<small>Inside the usable area.</small></p><span class="src sim">simulated</span></div>
+<section id="body"><div class="wrap">
+  <h2>The body, designed by testing</h2>
+  <p class="lede">All sizes live in one file of CAD code, and the simulator builds the robot from the same file. A body change is a variant run
+    through the same tests on the same seed: clearance sweeps, picking and carrying, stress cases, the edge reflex, and an edge-case bench
+    in a scanned indoor room. On the bench a variant is kept when it raises a case without lowering another, or holds every case and makes
+    the body smaller; the version built into the CAD is then run through the full set, and everything that got worse there is listed below.</p>
+
+  <figure style="margin-top:30px"><img src="body-compare.png" alt="Front views of the previous and current body at the same scale: the arm mount moved from 70 to 35 mm off the centre line; 222 to 210 mm wide, 302 to 278 mm tall" loading="lazy">
+    <figcaption><span class="tag sim">Simulated model</span>Previous and current design, front view at the same scale, arm parked. The arm mount moved from 70 to
+      35 mm off the centre line, so the robot is 12 mm narrower and 24 mm lower, and the weight sits more evenly on the two wheels.</figcaption></figure>
+
+  <h3 style="margin-top:44px">Previous and current design, measured on the same tests</h3>
+  <div class="scroll"><table>
+    <tr><th>Measure</th><th>Previous</th><th>Current</th><th></th></tr>
+    <tr><td>Width with the arm parked</td><td class="n">222 mm</td><td class="n">210 mm</td><td class="better">better</td></tr>
+    <tr><td>Height with the arm parked, head level</td><td class="n">302 mm</td><td class="n">278 mm</td><td class="better">better</td></tr>
+    <tr><td>Share of the weight on the left wheel, carrying 100 g</td><td class="n">6.4 %</td><td class="n">10.8 %</td><td class="better">better</td></tr>
+    <tr><td>Clear pick spots in the arm's sweep</td><td class="n">58 of 65</td><td class="n">66 of 75</td><td class="better">better</td></tr>
+    <tr><td>Pick area in front of the robot</td><td class="n">338 cm²</td><td class="n">401 cm²</td><td class="better">better</td></tr>
+    <tr><td>Load that tips it, arm reaching farthest to the right</td><td class="n">97 g</td><td class="n">167 g</td><td class="better">better</td></tr>
+    <tr><td>Push on the phone towards the back that tips it</td><td class="n">3 N</td><td class="n">4 N</td><td class="better">better</td></tr>
+    <tr><td>Picked, carried and put down</td><td class="n">60 of 60</td><td class="n">60 of 60</td><td class="same">same</td></tr>
+    <tr><td>Desk-edge falls with the reflex, 200 unsafe drives</td><td class="n">0</td><td class="n">0</td><td class="same">same</td></tr>
+    <tr><td>Cable and step crossed head-on</td><td class="n">3 mm, 3 mm</td><td class="n">3 mm, 3 mm</td><td class="same">same</td></tr>
+    <tr><td>First tip on a slope, holding 45 g</td><td class="n">9°</td><td class="n">9°</td><td class="same">same</td></tr>
+    <tr><td>Length</td><td class="n">132 mm</td><td class="n">141 mm</td><td class="worse">longer</td></tr>
+    <tr><td>Share of the weight on both wheels, carrying 100 g</td><td class="n">35.9 %</td><td class="n">29.9 %</td><td class="worse">worse</td></tr>
+    <tr><td>Load that tips it: reaching farthest ahead, arm level straight out, carrying 13 cm ahead, arm folded</td><td class="n">151, 99, 311, 2030 g</td><td class="n">111, 76, 301, 1090 g</td><td class="worse">worse</td></tr>
+    <tr><td>Cable crossed at 30°</td><td class="n">3 mm</td><td class="n">2 mm</td><td class="worse">worse</td></tr>
+    <tr><td>Push of 4 N on the phone towards the front</td><td class="n">leans 7°</td><td class="n">tips</td><td class="worse">worse</td></tr>
+    <tr><td>Full reverse at 0.26 m/s, arm at full reach holding 100 g</td><td class="n">12 of 12 upright</td><td class="n">0 of 12</td><td class="worse">worse</td></tr>
+    <tr><td>Other items nudged by the parked hand: crowded table, carry runs</td><td class="n">0 of 12, 0 of 10</td><td class="n">3 of 12, 1 of 10</td><td class="worse">worse</td></tr>
+  </table></div>
+  <p class="lede">Simulated robot with bought-part weights; motor and servo figures are seller values or estimates. Source:
+    <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e23-narrower-arm-mount-checked-in-cad-and-simulation">experiment E23</a>.</p>
+
+  <h3 style="margin-top:44px">Variants tried on the room edge-case bench</h3>
+  <p class="lede">Baseline: the previous design, 6.4 % of the weight on the left wheel. Each variant changes one thing; spots drawn with a fixed seed from open,
+    near and tight floor; cases: spin, dash and full reverse, door sills, a narrow passage, full-speed turns, a push into furniture.</p>
+  <div class="scroll"><table>
+    <tr><th>Variant</th><th>Change</th><th>Measured</th><th>Kept</th></tr>
+    <tr><td>A</td><td>Front casters 25 and 32 mm (were 16)</td><td>Highest sill crossed 1 mm, as baseline</td><td>no</td></tr>
+    <tr><td>B</td><td>Drive axle 15 and 30 mm further forward</td><td>Weight on the wheels 36 to 44 and 58 %; sill unchanged</td><td>candidate</td></tr>
+    <tr><td>C</td><td>B with 32 mm casters</td><td>Sill unchanged</td><td>no</td></tr>
+    <tr><td>D</td><td>Battery and base mass 5 to 22 mm further left</td><td>Left wheel 7.2 to 9.8 %; sill unchanged</td><td>no</td></tr>
+    <tr><td>E</td><td>Arm mount 50 and 35 mm off the centre line (was 70)</td><td>202 and 187 mm wide; left wheel 8.7 and 10.3 %; same reach</td><td><b>yes</b></td></tr>
+    <tr><td>F</td><td>One front and one rear caster</td><td>Tips on the full reverse with the arm out: 0 of 12</td><td>no</td></tr>
+    <tr><td>G</td><td>E at 35 mm with B under the centre</td><td>187 mm wide; left wheel 20 %; every case equal or better</td><td><b>yes</b></td></tr>
+  </table></div>
+  <p class="lede">In the CAD the drive axle sits 30 mm behind the centre. Compared on the same tests, an axle under the centre leaves 0.8 mm of rock
+    between the front casters and the rear skid (2.8 mm at 30 mm behind), does not cross a 2 mm cable, and needs the rear edge sensors moved back
+    (32 of 200 reversing drives fall with them 50 mm behind the wheels). Driven into a wall,
+    the simulated wheels push 4.67 N against 4.65 N expected from the motor model, so the sill limit is motor push, not caster size.
+    Source: <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e22-body-design-variants-on-an-edge-case-bench-in-a-scanned-room">experiment E22</a>.</p>
+
+  <div class="embed" id="embed">
+    <img src="robot-3d.png" alt="" loading="lazy">
+    <button type="button" id="load3d">Open the 3D model here (0.7 MB)</button>
+  </div>
+  <p class="lede">Every part of the design, moved by the simulator's own joints: turn and zoom, pick a pose, move each joint, hide part groups,
+    tap a part to name it. A check on every push confirms the page places every part where the simulator does.
+    <a href="viewer/">Open it full screen</a>.</p>
+
+  <h3 style="margin-top:44px">From sketch to design</h3>
+  <div class="steps">
+    <figure><img src="user-sketch-1.jpg" alt="First sketch" loading="lazy"><figcaption>The first sketch.</figcaption></figure>
+    <figure><img src="concept-v2.png" alt="An early concept" loading="lazy"><figcaption>An early concept.</figcaption></figure>
+    <figure><img src="concept-v3.png" alt="The concept that was kept" loading="lazy"><figcaption>The concept that was kept.</figcaption></figure>
+    <figure><img src="frame-parts.png" alt="The printed frame" loading="lazy"><figcaption>The printed frame: 8 parts, written as code.</figcaption></figure>
   </div>
   <div class="pair">
-    <figure><img src="pet-faces.png" alt="The faces the app shows" loading="lazy" style="max-height:560px;object-fit:contain">
-      <figcaption>The faces the real app shows. The model picks the feeling with every answer.</figcaption></figure>
-    <div><h3>How the numbers are made</h3>
-      <p class="lede">The phone is propped in front of the laptop's screen. Tests show their own scenes full-screen, so the camera sees
-        known content, and the app writes one line of data per event.</p>
-      <p class="lede">Each experiment is specified before it runs: the claim, the result that would falsify it, and the baseline. Benchmarks use public datasets; simulated results are labelled.</p>
-      <p class="lede"><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md">Register of experiments</a></p></div>
+    <figure><img src="robot-3d.png" alt="The whole robot with every component, three views" loading="lazy">
+      <figcaption>The whole robot with its components, arm held out: 220 x 208 x 275 mm.</figcaption></figure>
+    <figure><img src="sim-stress.png" alt="Stress tests" loading="lazy"><figcaption><span class="tag sim">Simulated</span>Stress cases on the current body: braking, a slope, a bump, the desk edge, a shove.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="sheet" id="films"><div class="wrap">
+  <h2>Films from the simulator</h2>
+  <p class="lede">MuJoCo with real part weights, the same solids as the CAD, and a camera with the phone's measured field of view. Each film says
+    which body it shows and how fast it plays.</p>
+  <div class="films">
+    <figure class="wide"><video controls preload="none" poster="sim-objects-room.jpg" src="sim-objects-room.mp4"></video>
+      <figcaption><span class="tag sim">Simulated, current body</span>Tidying four things (10 to 45 g) into a row in a photographed room, from known
+        positions, at 1.5 times speed. Then a 200 g bottle, beyond the tested grip: the caption says what happened. Right: the phone's back camera.</figcaption></figure>
+    <figure><video controls preload="none" poster="sim-reflex.jpg" src="sim-reflex.mp4"></video>
+      <figcaption><span class="tag sim">Simulated, current body</span>The same unsafe commands without and with the edge reflex. The stopping rule is
+        the C code written for the motor board.</figcaption></figure>
+    <figure><video controls preload="none" poster="sim-objects.jpg" src="sim-objects.mp4"></video>
+      <figcaption><span class="tag sim">Simulated, current body</span>The tidying film in the plain scene, at 1.5 times speed.</figcaption></figure>
+    <figure><video controls preload="none" poster="sim-loop-v3.png" src="sim-loop-v3.mp4"></video>
+      <figcaption><span class="tag old">Simulated, previous body</span>Look, point, pick: the vision loop.</figcaption></figure>
+    <figure><video controls preload="none" poster="sim-smart-head.png" src="sim-smart-head.mp4"></video>
+      <figcaption><span class="tag old">Simulated, previous body</span>The head following a person.</figcaption></figure>
+    <figure><video controls preload="none" poster="sim-board.jpg" src="sim-board.mp4"></video>
+      <figcaption><span class="tag old">Simulated, previous body</span>The motor board's control loop: edge stop, speed cap, link drop.</figcaption></figure>
+    <figure><img src="sim-render-compare.png" alt="Old renderer, new renderer, new renderer in a photographed room" loading="lazy">
+      <figcaption>Making the simulator look like a real room. Left: the classic renderer. Middle: MuJoCo's physically based renderer.
+        Right: the same scene lit by a photo of a real room. The top row is what the phone's camera sees.</figcaption></figure>
   </div>
 </div></section>
 
@@ -225,56 +376,48 @@
       <div>RoboPoint<span style="width:9.3%"></span><code>9.3</code></div></div>
       <p class="lede">Our 95 % interval is 8 to 21. Finding free space is clearly weak.</p></div>
   </div>
+
   <h2 style="margin-top:64px">Choosing the slow brain</h2>
   <p class="lede">The same 23 lines (English, Hindi, mixed, facts, memory, commands) and the same pictures on a 24 GB MacBook. One run per
     model and a word-match scorer: good enough to choose, not a benchmark.</p>
-  <table>
+  <div class="scroll"><table>
     <tr><th>Model</th><th>Right answers</th><th>Hindi written in Hindi script</th><th>First sentence</th><th>Fits in memory</th></tr>
     <tr><td><mark><b>gemma4:12b</b>, kept</mark></td><td class="n">13 of 16</td><td class="n">8 of 8</td><td class="n">534 ms</td><td>yes</td></tr>
     <tr><td>gemma4:26b</td><td class="n">15 of 16</td><td class="n">8 of 8</td><td class="n">647 ms</td><td>no, 10 GB pushed to disk</td></tr>
     <tr><td>qwen3.5:9b</td><td class="n">14 of 16</td><td class="n">0 of 8</td><td class="n">427 ms</td><td>yes</td></tr>
-  </table>
+  </table></div>
+
+  <h2 style="margin-top:64px">All experiments</h2>
+  <p class="lede">Every experiment is registered before it runs, and its result is kept whether the claim holds or not.</p>
+  <div class="scroll"><table class="register">
+    <tr><th>ID</th><th>Question</th><th>Setting</th><th>Result</th></tr>
+    <tr><td>E1</td><td>Gate in front of the scene model</td><td>real phone + laptop</td><td>No result yet</td></tr>
+    <tr><td>E2</td><td>Pointing of the laptop model on public benchmarks</td><td>public benchmark</td><td>RefSpatial Location 56.00 with the card's prompt, 25.50 with the dataset's</td></tr>
+    <tr><td>E3</td><td>Pointing in a photorealistic simulated room</td><td>real phone, synthetic scenes</td><td>No result yet</td></tr>
+    <tr><td>E4</td><td>Pointing at everyday things from the robot's view, plain shapes</td><td>real phone + laptop, synthetic scenes</td><td>Claims not met: 5 and 6 of 12</td></tr>
+    <tr><td>E5</td><td>Same test with scanned real objects</td><td>real phone + laptop, synthetic scenes</td><td>12 of 12 for both models; look-alike claim not met</td></tr>
+    <tr><td>E6</td><td>Where the time to the first sound goes</td><td>real phone + laptop, recorded speech</td><td>First sentence from the laptop is the largest stage: 1043 ms of 2052 ms</td></tr>
+    <tr><td>E7</td><td>Sliding history window and prompt re-reading</td><td>laptop</td><td>Sliding window 5.46 times slower on late turns; block history 1.03</td></tr>
+    <tr><td>E8</td><td>Block history on the phone</td><td>real phone + laptop</td><td>Median holds (1.05); turn after the cut 2315 ms; no verdict on the baseline claim</td></tr>
+    <tr><td>E9</td><td>Fixed system text during a conversation</td><td>real phone + laptop</td><td>16 of 16 by the laptop; re-read at most 59 tokens</td></tr>
+    <tr><td>E10</td><td>Recovery after one slow laptop answer</td><td>real phone + laptop</td><td>11 of 12 lines by the laptop against 2 of 12 before</td></tr>
+    <tr><td>E11</td><td>Geometric room sensing while carried</td><td>real phone</td><td>Tracking normal 97.7-98.7 %, 60 frames/s; drift not validly measured</td></tr>
+    <tr><td>E12</td><td>Object map v0 from keyframes</td><td>laptop, phone recordings</td><td>Claims A, B not met: 14 of 40 found again, median 0.65 m</td></tr>
+    <tr><td>E13</td><td>Object map v1</td><td>laptop, phone recordings</td><td>Claim A not met: 13 and 9 of 40</td></tr>
+    <tr><td>E14</td><td>Edge reflex with three sensors</td><td>simulation</td><td>Claims A, C, D not met: 65 falls in 200 at lead 30 mm</td></tr>
+    <tr><td>E15</td><td>Edge reflex with four sensors</td><td>simulation</td><td>0 falls in 200 at lead 50 mm; closest +1.4 mm</td></tr>
+    <tr><td>E16</td><td>Servo bus protocol without servos</td><td>protocol test</td><td>17 of 17 published packets reproduced; 0 of 1500 bad replies accepted</td></tr>
+    <tr><td>E17</td><td>Whole board loop with the simulator as body</td><td>simulation + protocol test</td><td>0 of 200 beyond an edge; 0 of 995 damaged frames accepted</td></tr>
+    <tr><td>E18</td><td>Bluetooth link from the phone to a stand-in board</td><td>real phone + simulation</td><td>100 % of frames accepted in 3 runs; round trip median 50 ms, 95th 82-85 ms</td></tr>
+    <tr><td>E19</td><td>Room copy for the simulator from one phone scan</td><td>real phone scan + simulation</td><td>Poses 0.39 cm; 20 of 20 drives without entering geometry; splat 24.2 dB, claim not met</td></tr>
+    <tr><td>E20</td><td>Room splat with another trainer and camera-pose refinement</td><td>phone scan, cloud GPU</td><td>24.10 dB without refinement, 22.47 dB with; claim not met</td></tr>
+    <tr><td>E21</td><td>Higher-resolution stills and a guided walk for the room splat</td><td>real phone scan + laptop</td><td>Poses 0.42 cm; splat 22.59 dB; claim not met</td></tr>
+    <tr><td>E22</td><td>Body design variants on an edge-case bench in a scanned room</td><td>simulation</td><td>Arm mount at 35 mm: 35 mm narrower, left wheel 6.4 to 20 % of the weight, no case worse</td></tr>
+    <tr><td>E23</td><td>Narrower arm mount checked in CAD and simulation</td><td>simulation</td><td>Width 222 to 210 mm; clearance and picks hold; still crosses 3 mm cables; desk-edge reflex 0 of 200</td></tr>
+  </table></div>
 </div></section>
 
-<section class="sheet" id="sim"><div class="wrap">
-  <h2>The body exists in simulation first</h2>
-  <p class="lede">The robot is modelled in MuJoCo with real part weights, the same solids as the CAD, and a camera with the phone's measured field of view, so the design is validated before fabrication. Everything in this section is simulated.</p>
-  <div class="films">
-    <figure><video controls preload="none" poster="sim-objects-room.jpg" src="sim-objects-room.mp4"></video>
-      <figcaption>Tidying everyday things into a row, in a photographed room with an oak desk. Then a 200 g bottle that is too heavy: it slips, and the caption says so.</figcaption></figure>
-    <div class="small">
-      <figure><video controls preload="none" poster="sim-loop-v3.png" src="sim-loop-v3.mp4"></video><figcaption>Look, point, pick.</figcaption></figure>
-      <figure><video controls preload="none" poster="sim-smart-head.png" src="sim-smart-head.mp4"></video><figcaption>The head following a person.</figcaption></figure>
-      <figure><video controls preload="none" poster="sim-reflex.jpg" src="sim-reflex.mp4"></video><figcaption>The same commands without and with the edge reflex.</figcaption></figure>
-      <figure><video controls preload="none" poster="sim-board.jpg" src="sim-board.mp4"></video><figcaption>The motor board's control loop: edge stop, speed cap, link drop.</figcaption></figure>
-    </div>
-  </div>
-  <figure style="margin-top:30px"><img src="sim-render-compare.png" alt="Old renderer, new renderer, new renderer in a photographed room" loading="lazy">
-    <figcaption>Making the simulator look like a real room. Left: the old renderer. Middle: MuJoCo's physically based renderer. Right: the
-      same scene lit by a photo of a real room, with an oak surface. The top row is what the phone's camera sees. The things on the desk
-      are still plain shapes.</figcaption></figure>
-</div></section>
-
-<section id="body"><div class="wrap">
-  <h2>From sketch to design</h2>
-  <p class="lede">The robot is 220 x 208 x 275 mm: two driven wheels, a head that turns and nods, one arm. Sizes live in one file of code and
-    the simulator carries the same solids, so clearance and stability are tested before fabrication.</p>
-  <div class="steps">
-    <figure><img src="user-sketch-1.jpg" alt="First sketch" loading="lazy"><figcaption>The first sketch.</figcaption></figure>
-    <figure><img src="concept-v2.png" alt="An early concept" loading="lazy"><figcaption>An early concept.</figcaption></figure>
-    <figure><img src="concept-v3.png" alt="The concept that was kept" loading="lazy"><figcaption>The concept that was kept.</figcaption></figure>
-    <figure><img src="frame-parts.png" alt="The printed frame" loading="lazy"><figcaption>The printed frame: 8 parts, written as code.</figcaption></figure>
-  </div>
-  <figure style="margin-top:30px"><a href="viewer/"><img src="robot-3d.png" alt="The robot design; opens the interactive 3D model" loading="lazy"></a>
-    <figcaption>The full design with its components. <a href="viewer/">Open it in 3D</a>: turn it, move the head and arm, hide part
-      groups to look inside.</figcaption></figure>
-  <div class="pair">
-    <figure><img src="sim-stress.png" alt="Stress tests" loading="lazy"><figcaption>Stress tests in simulation: braking, a slope, a bump, the desk edge, a shove.</figcaption></figure>
-    <div><h3>Design rules</h3><p class="lede">One source of truth for every dimension. Margins are stated as numbers: torque, tip-over, clearance. The reflex layer keeps the robot safe without the phone or the laptop.</p></div>
-  </div>
-</div></section>
-
-<section class="broken" id="broken"><div class="wrap">
+<section class="broken" id="limits"><div class="wrap">
   <h2>Scope and limitations</h2>
   <ul>
     <li>Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.</li>
@@ -282,15 +425,31 @@
     <li>Motor-board firmware is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.</li>
     <li>The ESP32 program (Bluetooth LE and control loop) is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.</li>
     <li>The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, the hand is a stand-in shape, and servo and other bought-part dimensions (seller figures or estimates) are to be confirmed by measurement before fabrication.</li>
-    <li>The parked arm sits low at the front right while the path planner treats the body as round: in simulation it nudged 3 of 12 other items on a crowded table. A full reverse with a load held at full reach tips the simulated robot onto its hand.</li>
+    <li>The parked arm sits low at the front right while the path planner treats the body as round: in simulation it nudged other items on a crowded table (3 of 12) and in 1 of 10 carry runs. A full reverse with a load held at full reach tips the simulated robot onto its hand.</li>
     <li>Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.</li>
     <li>Spoken interruption is not supported.</li>
     <li>Language can carry over from the previous turn in mixed English and Hindi conversations.</li>
   </ul>
+  <figure style="margin-top:36px;max-width:760px"><video controls preload="none" poster="sim-small-desk.jpg" src="sim-small-desk.mp4"></video>
+    <figcaption><span class="tag sim">Simulated, current body</span>A hard case: three jobs on a small crowded table, at 4 times speed. One thing reaches
+      its spot, two are put down off target, and the parked hand pushes another item. Over three such tables the robot finishes 3 of 9 jobs,
+      the same as the previous body.</figcaption></figure>
+</div></section>
+
+<section class="sheet" id="run"><div class="wrap">
+  <h2>Run the checks yourself</h2>
+  <p class="lede">The hardware-free tests run on every push. The simulator tests need Python with MuJoCo; the commands and settings for every
+    experiment are in the register.</p>
+<pre><code>tools/check.sh                              # reflex rules, servo bus, board loop, scene and 3D-viewer checks
+python sim/test_reflex.py 200               # 200 unsafe drives on a simulated desk, with and without the reflex
+python sim/test_frame_clear.py              # clearance sweeps of the printed frame: standing, head, arm, pick grid
+python sim/test_objects.py                  # pick, carry and put down everyday things
+python cad/show_viewer.py                   # rebuild the 3D model page from the CAD and the simulator</code></pre>
 </div></section>
 
 <footer class="wrap">
   <p>Released under the MIT License. Third-party code, models and pictures are listed in <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
+  <p>The 3D model page loads three.js from public CDNs.</p>
 </footer>
 
 <script>
@@ -318,6 +477,17 @@
     eyes.classList.add("blink");
     setTimeout(() => eyes.classList.remove("blink"), 130);
   }, 3600);
+
+  // The short film at the top plays by itself, muted, unless the reader prefers less motion.
+  const teaser = document.getElementById("teaser");
+  if (still) teaser.controls = true; else teaser.play().catch(() => { teaser.controls = true; });
+
+  // The 3D model loads only when asked for (three.js and 0.7 MB of parts).
+  document.getElementById("load3d").addEventListener("click", () => {
+    const f = document.createElement("iframe");
+    f.src = "viewer/"; f.title = "Interactive 3D model of the robot"; f.loading = "eager";
+    const box = document.getElementById("embed"); box.innerHTML = ""; box.appendChild(f);
+  });
 </script>
 </body>
 </html>

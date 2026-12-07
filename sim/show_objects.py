@@ -92,7 +92,7 @@ for spec, goal in zip(things[:4], ROW):
     bot.head(model, data, pan=0.0, nod=math.radians(45), seconds=0.3, settle=0.0)
     bot.go_near(model, data, goal[0], goal[1])
     objects.put_down(model, data, spec, goal[0], goal[1])
-    bot.move_arm(model, data, bot.FOLD, 0.9)
+    bot.park(model, data)                   # lift the hand first, then fold (a direct swing can hit what was just put down)
     off = math.hypot(data.body(spec["name"]).xpos[0] - goal[0], data.body(spec["name"]).xpos[1] - goal[1])
     print(f"   put down {off * 1000:.0f} mm from its place; most lean so far {state['lean']:.1f} deg", flush=True)
 heavy = things[-1]

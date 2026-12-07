@@ -1,6 +1,6 @@
 # Pocket Brain
 
-**Project page with pictures and videos: https://naveeniitd.github.io/pocket-brain/**
+[![check](https://github.com/Naveeniitd/pocket-brain/actions/workflows/check.yml/badge.svg)](https://github.com/Naveeniitd/pocket-brain/actions/workflows/check.yml)
 
 **An AI pet robot whose head and brain is the iPhone in your pocket.**
 
@@ -8,12 +8,18 @@ A small wheeled body with one hand. The phone is its face, eyes, ears, voice and
 Wi-Fi is its slow brain; a small ESP32 board drives the motors. It talks (English and Hindi), shows feelings, looks
 at its person, remembers them between days, and uses its hand.
 
-[![The robot design](docs/robot-3d.png)](https://naveeniitd.github.io/pocket-brain/viewer/)
+[![The simulated robot tidies small things into a row](docs/teaser.gif)](https://naveeniitd.github.io/pocket-brain/#films)
 
-**Interactive 3D model: https://naveeniitd.github.io/pocket-brain/viewer/** (turn it, move the joints, hide part groups)
+*Simulated, current body: tidying small things into a row in a photographed room, 1.5 times speed
+([full film](docs/sim-objects-room.mp4)).*
 
-> **Status.** The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and validated in
-> simulation; results from simulation are marked as such. Hardware integration is in progress.
+**[Project page](https://naveeniitd.github.io/pocket-brain/)** |
+**[Interactive 3D model](https://naveeniitd.github.io/pocket-brain/viewer/)** |
+**[Experiment register](docs/experiments/README.md)** |
+**[Films](#films)**
+
+> **Status.** The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and tested in
+> simulation; every result says where it was measured. Hardware integration is in progress.
 
 ## Why this is interesting
 
@@ -26,6 +32,8 @@ frames a second. The robot body then only needs motors and a cheap board. The qu
    clever parts only when needed — and does that measurably save time, heat and battery without missing anything?
 3. **Can it feel alive?** Answering before you have finished your sentence, reacting with its face in under half
    a second, knowing when you have stopped talking.
+4. **Can a body be designed by testing it first?** Every body change is run through the same simulated tests
+   before anything is fabricated, and what gets better and what gets worse are both reported.
 
 ## The brain, in layers
 
@@ -56,7 +64,9 @@ Each layer runs at its own pace and logs its own delay.
 
 ## Results
 
-All numbers are measured on the real phone unless marked simulated or compiled.
+Every row says where it was measured. Methods, baselines and runs are in the [experiment register](docs/experiments/README.md).
+
+**On the real phone**
 
 | What | Result |
 |---|---|
@@ -68,17 +78,22 @@ All numbers are measured on the real phone unless marked simulated or compiled.
 | Talking, end to end | last word to first sound 1.6-1.8 s |
 | Seeing, end to end (one camera picture goes with the question) | 2.0-3.4 s; answers matched the pictures |
 | Real 17-turn conversation | 16 of 17 turns ended by the model; median 2.07 s to first sound |
+| Recovery after one slow laptop answer (staged 6 s, typed test) | 11 of 12 lines answered by the laptop brain |
+| Bluetooth link, phone to a stand-in board on a laptop (3 runs of 60 s, real radio) | 100 % of command frames accepted; round trip median 50 ms, 95th percentile 82-85 ms; a staged 1 s silence stops the wheels |
+| Room copy for the simulator from one phone scan (one indoor room; simulated robot) | camera poses agree with LiDAR depth to 0.39 cm (median); 20 of 20 drives without entering walls or furniture; splat views 24.2 dB PSNR on held-out photos |
+
+**In simulation, protocol tests and compile checks**
+
+| What | Result |
+|---|---|
+| Narrower body: arm mount 35 mm from the centre line instead of 70 (CAD and simulator share the sizes) | width 222 -> 210 mm; clear pick spots 58 -> 66; 60 of 60 things picked, carried and put down; left wheel's share of the weight 6.4 -> 10.8 %; still crosses 3 mm cables and steps; 0 of 200 unsafe commands leave the desk ([what got worse](#the-body-designed-by-testing)) |
 | Phone points, simulated arm picks (phone camera looks at the simulator) | 9 of 10 picks; whole spoken-command chain 9 of 10 tasks |
 | Point at a named thing in the robot's own view (simulator pictures of scanned real things, 12 scenes) | phone model 12 of 12 (2.2 s), laptop model 12 of 12 (1.7 s); with plain shapes it was 5 and 6 of 12 |
-| Recovery after one slow laptop answer (staged 6 s, typed test) | 11 of 12 lines answered by the laptop brain |
 | Desk-edge reflex (motor-board C code run inside the simulation; modelled sensors) | 200 unsafe commands: 174 leave the desk without the reflex, 0 with four look-down sensors |
 | Motor-board control loop with the simulated robot as its body (command frames, speed cap, reflex; modelled sensors) | 0 of 200 unsafe commands leave the desk; wheels at rest within 0.32 s of a link drop (20 of 20); requests above the 0.26 m/s cap never exceed it |
-| Bluetooth link, phone to a stand-in board on a laptop (3 runs of 60 s, real radio) | 100 % of command frames accepted; round trip median 50 ms, 95th percentile 82-85 ms; a staged 1 s silence stops the wheels |
 | Command link parser (no hardware) | 0 of 995 corrupted frames accepted; 99.5 % of 19,005 intact frames accepted |
-| Room copy for the simulator from one phone scan (one indoor room; simulated robot) | camera poses agree with LiDAR depth to 0.39 cm (median); 20 of 20 drives without entering walls or furniture; splat views 24.2 dB PSNR on held-out photos |
-| Narrower body: arm mount 35 mm from the centre line instead of 70 (CAD and simulator share the sizes; simulated robot) | width 222 -> 210 mm; clear pick spots 58 -> 66; 60 of 60 things picked, carried and put down; still crosses 3 mm cables and steps; 0 of 200 unsafe commands leave the desk |
-| Motor-board program for the ESP32 (Bluetooth LE + control loop; compile check only) | 604 kB of 1,311 kB program flash (46 %), 37 kB of 328 kB RAM (11 %) |
 | Servo bus code for the motor board (protocol test, no hardware) | 17 of 17 published reference packets reproduced byte for byte; 0 of 1500 corrupted replies accepted on an emulated bus |
+| Motor-board program for the ESP32 (Bluetooth LE + control loop; compile check only) | 604 kB of 1,311 kB program flash (46 %), 37 kB of 328 kB RAM (11 %) |
 | Arm reach in simulation | 0.1-0.4 mm error inside the usable area |
 
 ![The pet's faces](docs/pet-faces.png)
@@ -108,37 +123,101 @@ score = share of answered points inside the hand-made mask, 95 % interval in bra
 The same model scored 25.5 on Location when asked in the dataset's default wording: asking in the format the model was trained on
 doubled the score. Finding free space is clearly weak. Published numbers come from other people's runs and are not re-measured here.
 
+## The body, designed by testing
+
+All sizes live in one file of CAD code ([cad/frame_parts.py](cad/frame_parts.py)), and the simulator
+([sim/robot_v3.py](sim/robot_v3.py), MuJoCo) builds the robot from the same file. A body change is a variant run through
+the same tests on the same seed: clearance sweeps, picking and carrying, stress cases, the edge reflex, and an edge-case
+bench in a scanned indoor room. On the bench a variant is kept when it raises a case without lowering another, or holds
+every case and makes the body smaller; the version built into the CAD is then run through the full set, and everything
+that got worse there is listed below.
+
+![Front views of the previous and current body at the same scale](docs/body-compare.png)
+
+Moving the arm mount from 70 to 35 mm off the centre line made the robot 12 mm narrower and 24 mm lower and spread the
+weight more evenly over the two wheels. Measured on the same tests (simulated robot, bought-part weights; source
+[E23](docs/experiments/README.md#e23-narrower-arm-mount-checked-in-cad-and-simulation)):
+
+| Measure | Previous | Current | |
+|---|---|---|---|
+| Width with the arm parked | 222 mm | 210 mm | better |
+| Height with the arm parked, head level | 302 mm | 278 mm | better |
+| Share of the weight on the left wheel, carrying 100 g | 6.4 % | 10.8 % | better |
+| Clear pick spots in the arm's sweep | 58 of 65 | 66 of 75 | better |
+| Pick area in front of the robot | 338 cm² | 401 cm² | better |
+| Load that tips it, arm reaching farthest to the right | 97 g | 167 g | better |
+| Push on the phone towards the back that tips it | 3 N | 4 N | better |
+| Picked, carried and put down | 60 of 60 | 60 of 60 | same |
+| Desk-edge falls with the reflex, 200 unsafe drives | 0 | 0 | same |
+| Cable and step crossed head-on | 3 mm, 3 mm | 3 mm, 3 mm | same |
+| First tip on a slope, holding 45 g | 9° | 9° | same |
+| Length | 132 mm | 141 mm | longer |
+| Share of the weight on both wheels, carrying 100 g | 35.9 % | 29.9 % | worse |
+| Load that tips it: reaching farthest ahead, arm level straight out, carrying 13 cm ahead, arm folded | 151, 99, 311, 2030 g | 111, 76, 301, 1090 g | worse |
+| Cable crossed at 30° | 3 mm | 2 mm | worse |
+| Push of 4 N on the phone towards the front | leans 7° | tips | worse |
+| Full reverse at 0.26 m/s, arm at full reach holding 100 g | 12 of 12 upright | 0 of 12 | worse |
+| Other items nudged by the parked hand: crowded table, carry runs | 0 of 12, 0 of 10 | 3 of 12, 1 of 10 | worse |
+
+Variants tried first on the room edge-case bench ([sim/test_room_edges.py](sim/test_room_edges.py); source
+[E22](docs/experiments/README.md#e22-body-design-variants-on-an-edge-case-bench-in-a-scanned-room)); baseline: the
+previous design, 6.4 % of the weight on the left wheel:
+
+| Variant | Change | Measured | Kept |
+|---|---|---|---|
+| A | Front casters 25 and 32 mm (were 16) | Highest sill crossed 1 mm, as baseline | no |
+| B | Drive axle 15 and 30 mm further forward | Weight on the wheels 36 -> 44 and 58 %; sill unchanged | candidate |
+| C | B with 32 mm casters | Sill unchanged | no |
+| D | Battery and base mass 5 to 22 mm further left | Left wheel 7.2 to 9.8 %; sill unchanged | no |
+| E | Arm mount 50 and 35 mm off the centre line (was 70) | 202 and 187 mm wide; left wheel 8.7 and 10.3 %; same reach | **yes** |
+| F | One front and one rear caster | Tips on the full reverse with the arm out: 0 of 12 | no |
+| G | E at 35 mm with B under the centre | 187 mm wide; left wheel 20 %; every case equal or better | **yes** |
+
+In the CAD the drive axle sits 30 mm behind the centre. Compared on the same tests, an axle under the centre leaves
+0.8 mm of rock between the front casters and the rear skid (2.8 mm at 30 mm behind), does not cross a 2 mm cable, and
+needs the rear edge sensors moved back (32 of 200 reversing drives fall with them 50 mm behind the wheels). Driven into a wall, the simulated wheels push 4.67 N against 4.65 N expected from the motor model, so the sill limit is
+motor push, not caster size.
+
+- **Interactive 3D model**: [naveeniitd.github.io/pocket-brain/viewer](https://naveeniitd.github.io/pocket-brain/viewer/),
+  made by [cad/show_viewer.py](cad/show_viewer.py) from the CAD parts and the simulator's joints and poses;
+  [cad/test_viewer_data.py](cad/test_viewer_data.py) checks on every push that the page places every part where the
+  simulator does. The comparison figure is made by [cad/show_body_compare.py](cad/show_body_compare.py).
+- Printed frame, 8 parts, as code: [cad/](cad/), output in [cad/out/](cad/out/). Whole robot with every component, arm held
+  out: 220 x 208 x 275 mm ([picture](docs/robot-3d.png)).
+- Stress tests (brake, slope, bump, desk edge, shove): [sim/test_stress.py](sim/test_stress.py); clearance sweeps:
+  [sim/test_frame_clear.py](sim/test_frame_clear.py).
+
+## Films
+
+All from the simulator: MuJoCo with real part weights, the same solids as the CAD, and a camera with the phone's
+measured field of view.
+
+| Film | Body | Speed |
+|---|---|---|
+| [Tidying four things into a row in a photographed room](docs/sim-objects-room.mp4), then a 200 g bottle | current | 1.5x |
+| [The same in the plain scene](docs/sim-objects.mp4) | current | 1.5x |
+| [Unsafe commands without and with the edge reflex](docs/sim-reflex.mp4) (stopping rule = the motor board's C code) | current | 1x |
+| [Three jobs on a small crowded table](docs/sim-small-desk.mp4): a hard case, 1 of 3 placed, the parked hand pushes another item | current | 4x |
+| [Look, point, pick](docs/sim-loop-v3.mp4) | previous | 1x |
+| [Head following a person](docs/sim-smart-head.mp4) | previous | 1x |
+| [Motor board's control loop: edge stop, speed cap, link drop](docs/sim-board.mp4) | previous | 1x |
+
+![Old renderer, new renderer, the same scene in a photographed room](docs/sim-render-compare.png)
+
+The simulator can draw any scene inside a photographed room with an oak desk (`ROBOT_SCENE=room`, [sim/render_real.py](sim/render_real.py)):
+left the classic renderer, middle MuJoCo's physically based renderer, right the room.
+
 ## Scope and limitations
 
 - Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.
 - Motor-board firmware (reflex, servo bus, command link, control loop) is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.
 - The ESP32 program is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.
 - The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, the hand is a stand-in shape, and servo and other bought-part dimensions (seller figures or estimates) are to be confirmed by measurement before fabrication.
-- The parked arm sits low at the front right while the path planner treats the body as round: in simulation it nudged 3 of 12 other items on a crowded table. A full reverse with a load held at full reach tips the simulated robot onto its hand.
+- The parked arm sits low at the front right while the path planner treats the body as round: in simulation it nudged other items on a crowded table (3 of 12) and in 1 of 10 carry runs. A full reverse with a load held at full reach tips the simulated robot onto its hand.
 - Splat rendering of a scanned room reaches 24.2 dB PSNR on held-out photos, below the 25 dB target.
 - Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.
 - Spoken interruption (barge-in) is not supported.
 - Language can carry over from the previous turn in mixed English/Hindi conversations.
-
-## The body
-
-220 x 208 x 275 mm, two driven wheels, a turning and nodding head that holds the phone, one arm with a small hand,
-edge sensors that look down at the desk. Sizes live in one place ([cad/frame_parts.py](cad/frame_parts.py)); the
-simulator carries the same solids, so clearance and stability are tested before fabrication.
-
-- Simulator (MuJoCo): [sim/robot_v3.py](sim/robot_v3.py); stress tests (brake, slope, bump, desk edge, shove):
-  [sim/test_stress.py](sim/test_stress.py)
-- Printed frame, 8 parts, as code: [cad/](cad/), output in [cad/out/](cad/out/)
-- Interactive 3D model in the browser: [docs/viewer/](https://naveeniitd.github.io/pocket-brain/viewer/), made by
-  [cad/show_viewer.py](cad/show_viewer.py) from the CAD parts and the simulator's joints and poses;
-  [cad/test_viewer_data.py](cad/test_viewer_data.py) checks it against the simulator on every push
-- Videos: [fetch and carry in a photographed room](docs/sim-objects-room.mp4), [the same in the plain scene](docs/sim-objects.mp4), [small crowded table](docs/sim-small-desk.mp4),
-  [vision loop](docs/sim-loop-v3.mp4), [head following a person](docs/sim-smart-head.mp4)
-
-![Old renderer, new renderer, the same scene in a photographed room](docs/sim-render-compare.png)
-
-The simulator can draw any scene inside a photographed room with an oak desk (`ROBOT_SCENE=room`, [sim/render_real.py](sim/render_real.py)):
-left the old renderer, middle MuJoCo's physically based renderer, right the room. The things on the desk are still plain shapes.
 
 ## Method
 

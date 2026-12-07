@@ -29,7 +29,10 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 | E17 | Whole board loop with the simulator as body | simulation + protocol test | 0 of 200 beyond an edge; 0 of 995 damaged frames accepted |
 | E18 | Bluetooth link from the phone to a stand-in board | real phone + simulation | 100 % of frames accepted in 3 runs; round trip median 50 ms, 95th 82-85 ms |
 | E19 | Room copy for the simulator from one phone scan | real phone scan + simulation | Poses 0.39 cm; 20 of 20 drives without entering geometry; splat 24.2 dB, claim not met |
-| E23 | Narrower arm mount checked in CAD and simulation | simulation | Width 222 -> 210 mm; clearance and picks hold; 3 mm cables kept; desk-edge reflex 0 of 200 |
+| E20 | Room splat with another trainer and camera-pose refinement | phone scan, cloud GPU | 24.10 dB without refinement, 22.47 dB with; claim not met |
+| E21 | Higher-resolution stills and a guided walk for the room splat | real phone scan + laptop | Poses 0.42 cm; splat 22.59 dB; claim not met |
+| E22 | Body design variants on an edge-case bench in a scanned room | simulation | Arm mount at 35 mm: 35 mm narrower, left wheel 6.4 -> 20 % of the weight, no case worse |
+| E23 | Narrower arm mount checked in CAD and simulation | simulation | Width 222 -> 210 mm; clearance and picks hold; still crosses 3 mm cables; desk-edge reflex 0 of 200 |
 
 ## E1: Gate in front of the scene model
 
@@ -572,6 +575,74 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 - **Limitations**: One room, one scan. Collision geometry on a 5 cm grid; thin parts can be missed or thickened. The 25 dB
   line is this project's choice. Photos and the room copy are not published.
 
+## E20: Room splat with another trainer and camera-pose refinement
+
+- **Question**: Is the splat's shortfall in E19 (claim C) caused by small photo-pose errors that the trainer can correct?
+- **Method**: The E19 photos, intrinsics and split (960 x 720, every 8th photo held out). nerfstudio 1.1.5 splatfacto with
+  gsplat 1.4.0 on a cloud A100 GPU, 30,000 steps, one run per arm: (A) without pose refinement, (B) with SO3xR3 pose
+  refinement. Baseline: msplat on the laptop, 24.21 dB, SSIM 0.860 (E19).
+- **Claim**: B reaches at least 25.0 dB PSNR on the held-out photos.
+- **Result**:
+  - Not met. A: 24.10 dB, SSIM 0.856, LPIPS 0.242, the same as the baseline. B: 22.47 dB, SSIM 0.816, LPIPS 0.241.
+  - B's held-out poses are not refined while its training poses move, so B is not a fair test of pose refinement; the
+    equal LPIPS points to misalignment rather than lower image quality.
+  - Per held-out photo (A): median 24.3 dB, range 12.2-35.5 dB. The lowest scores are close-ups and steep downward views
+    that no training photo covers: coverage limits the score, not the trainer.
+- **Limitations**: One run per arm, one scan. Test-time alignment of the held-out poses was not run.
+
+## E21: Higher-resolution stills and a guided walk for the room splat
+
+- **Question**: Does a better capture, rather than a better trainer, bring the splat to the 25 dB line?
+- **Method**: Scan setting 2 (`BRAIN_WORLD_SCAN=2`): ARKit's video format recommended for high-resolution capture, one
+  4032 x 3024 still per keyframe with its own pose and intrinsics (`captureHighResolutionFrame`), on-screen guidance with
+  photo counts per height band, and a pass at the robot's eye height. Same recipe as E19 (msplat, 960 x 720, every 8th
+  photo held out, 30,000 steps). A bench check came first: the phone at rest for 40 s.
+- **Claim**: At least 25.0 dB PSNR on the held-out photos.
+- **Result**:
+  - Bench: 67 stills, 0 failed; capture 332 ms median, 392 ms at most; 2.9 MB per still; tracking video 1920 x 1440 at
+    60 frames/s; thermal state nominal.
+  - Walk of 240 s: 561 stills, 0 failed; 196 / 138 / 217 in the low / middle / high bands; tracking normal 98.6 % of the
+    time; poses checked against LiDAR depth: median 0.42 cm, 90th percentile 0.96 cm.
+  - Not met: 22.59 dB, SSIM 0.786 (E19: 24.21 dB, 0.860), with 490 training and 71 held-out photos.
+  - Renders at the held-out poses through this project's pose conversion differ from the trainer's own renders ten times
+    more than in E19 (mean absolute difference 0.021 against 0.0023): camera parameters or scaling disagree for these
+    stills. Candidates are the non-integer downscale (4.2) and the per-photo tone processing of stills; not isolated.
+- **Limitations**: One walk. The held-out photos are a different set from E19's, so the comparison is recipe to recipe.
+
+## E22: Body design variants on an edge-case bench in a scanned room
+
+- **Question**: Where does the body fail in a real room, and which single change helps most for mobility, stability and
+  size?
+- **Method**: `sim/test_room_edges.py` in a simulator copy of a scanned indoor room (E19 method, collision boxes of 5 cm,
+  later 3 cm). Spots are drawn with a fixed seed from three sections of free floor by clearance: open (35 cm or more),
+  near (20-35 cm) and tight (12-20 cm), four each. Cases per spot: a spin in place carrying 100 g; a dash at 0.26 m/s, then
+  full reverse with the arm out holding 100 g; door sills of 5, 8, 12 and 15 mm and the highest sill crossed in 1 mm steps;
+  a straight drive through the tight section; in the 3 cm room also full-speed turns with the arm reaching out and a 6 s
+  push into furniture. Also the share of the weight on each wheel and caster, standing, with the arm carrying 100 g. Each
+  variant changes one thing, on the same seed and spots. A change is kept only if it raises a case without lowering
+  another, or keeps every case and makes the body smaller.
+- **Result** (simulated robot; baseline = the previous design, 132 x 222 x 302 mm with the arm parked, 994 g, 6.4 % of
+  the weight on the left wheel):
+
+  | Variant | Change from the baseline | Measured | Kept |
+  |---|---|---|---|
+  | A | Front casters 25 and 32 mm (were 16) | Highest sill 1 mm, as baseline; other cases unchanged | no |
+  | B | Drive axle 15 and 30 mm further forward (30 = under the centre) | Weight on the wheels 36 to 44 and 58 %; sill unchanged | candidate |
+  | C | B (under the centre) with 32 mm casters | Sill unchanged | no |
+  | D | Battery and base mass 5, 12 and 22 mm further left | Left wheel 7.2, 8.2 and 9.8 %; sill unchanged | no |
+  | E | Arm mount 50 and 35 mm from the centre line (was 70) | Width 202 and 187 mm; left wheel 8.7 and 10.3 %; reach 329 and 330 grid points (baseline 329) | yes |
+  | F | One front and one rear caster, axle at or ahead of the centre | Dash 0 of 12: tips 21-23 degrees on the full reverse | no |
+  | G | E at 35 mm with B under the centre | 187 mm wide; left wheel 20 %; every case equal or better | yes |
+
+  - Wheel push, driven into a wall: 4.67 N on average against 4.65 N expected from the modelled motor torque: the
+    simulator delivers the modelled push. The sill limit is that push and the unloaded left wheel, not the caster size.
+  - In the 3 cm room, baseline against G: passage 5 of 6 against 6 of 6; full-speed turns 6 of 6 for both, worst tilt
+    2.7 against 1.9 degrees; push into furniture 8 of 8 for both, worst tilt 9.5 against 7.3 degrees; spin and dash 12 of
+    12 for both; highest sill 1 mm for both.
+  - E23 checks G in the CAD, with the axle compared under the centre and 30 mm behind it.
+- **Limitations**: Simulation only, one room, one seed. The motor torque (0.05 N m) is an estimate, so sill heights are
+  not predictions for the real robot. The variants changed the simulator only; frame clearances are checked in E23.
+
 ## E23: Narrower arm mount checked in CAD and simulation
 
 - **Question**: Does moving the arm mount from 70 mm to 35 mm right of the centre line keep the body's clearances,
@@ -589,17 +660,20 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
   and no hit within 4 cm of the spot the arm works at. (2) picks, carries and put-downs no fewer than the baseline.
   (3) stability limits no worse than the baseline. (4) four sensors at lead 50 mm: 0 falls in 200.
 - **Result** (simulated robot, bought-part weights; axle 30 mm behind the centre):
-  - Width with the arm parked 210 mm (baseline 222); whole robot 220 x 208 x 275 mm with the arm held out.
+  - Width with the arm parked 210 mm (baseline 222), height 278 mm (302), length 141 mm (132), mass 994 g (same);
+    whole robot 220 x 208 x 275 mm with the arm held out. Standing with the arm carrying 100 g, the left wheel carries
+    10.8 % of the weight (baseline 6.4 %) and both wheels together 29.9 % (baseline 35.9 %).
   - (1) holds: 0 hits standing and over the head sweep; 66 clear pick spots of 75 reachable (baseline 58 of 65); the 5
     remaining hits are at spots 8-12 cm ahead, left of the centre line or close to the body.
   - (2) holds: 60 of 60 picked, carried and put down; room tasks: placed 1 mm from the spot, dropped item upright, block
     pushed 29.5 of 30 cm; carry 10 of 10 picked, 9 of 10 put down; small table 3 of 9 jobs (baseline 3 of 9).
   - (3) partly: bump crossing as baseline (3 mm cable, 3 mm step; 2 mm cable at 30 degrees, baseline 3 mm); a shove on
-    the phone tips it at 4 N towards behind (baseline 3 N), 3 N towards the right (same), 4 N ahead (baseline: 7 degrees);
-    the first tip on a slope at 9 degrees (as baseline); a full reverse at 0.26 m/s with the arm at full reach holding
+    the phone tips it at 4 N towards the back (baseline 3 N), 3 N towards the right (same), 4 N towards the front (baseline:
+    leans 7 degrees);
+    the first tip on a slope holding 45 g at 9 degrees (as baseline; arm out ahead, baseline arm out to the right); a full reverse at 0.26 m/s with the arm at full reach holding
     100 g tips it onto the hand (0 of 12), while braking with 45 g at 20 cm reach holds.
   - Static tip limit with the arm reaching farthest ahead 111 g (baseline 151 g), farthest to the right 167 g (baseline
-    97 g); pick area in front of the robot 401 cm2 (baseline 338 cm2); 20 of 20 drive, pick, carry and put-down runs.
+    97 g), level straight out 76 g (99 g), carrying 13 cm ahead 301 g (311 g), folded 1090 g (2030 g); pick area in front of the robot 401 cm2 (baseline 338 cm2); 20 of 20 drive, pick, carry and put-down runs.
   - (4) holds: 0 falls in 200, closest +2 mm; 0 of 60 open-desk drives blocked.
   - Axle position compared on the same tests. Under the centre, the front casters can rise 0.8 mm before the rear skid
     touches (30 mm behind: 2.8 mm); it crosses no 2 mm cable, and with the rear sensors 50 mm behind the wheels 32 of 200
