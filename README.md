@@ -16,6 +16,7 @@ at its person, remembers them between days, and uses its hand.
 **[Project page](https://naveeniitd.github.io/pocket-brain/)** |
 **[Interactive 3D model](https://naveeniitd.github.io/pocket-brain/viewer/)** |
 **[Experiment register](docs/experiments/README.md)** |
+**[Room copy](#a-real-room-copied-into-the-simulator)** |
 **[Films](#films)**
 
 > **Status.** The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and tested in
@@ -123,6 +124,49 @@ score = share of answered points inside the hand-made mask, 95 % interval in bra
 The same model scored 25.5 on Location when asked in the dataset's default wording: asking in the format the model was trained on
 doubled the score. Finding free space is clearly weak. Published numbers come from other people's runs and are not re-measured here.
 
+![Twelve simulated views from the robot's camera with scanned real things, with the points of both models](docs/e5-answers-scan.jpg)
+
+From the robot's own low view: twelve simulator pictures of scanned real things, sent to the real phone. Red: the phone's model;
+blue: the laptop's. Both were on the named thing 12 of 12 times (with plain shapes: 5 and 6 of 12;
+[E5](docs/experiments/README.md#e5-pointing-at-scanned-real-objects-from-the-robots-view)).
+
+## A real room, copied into the simulator
+
+The phone's LiDAR, cameras and position tracking turn one walk through a real room into a world the simulator can use. The
+robot then works in that copy, and the real brains, the phone's own model and the laptop's, answer as if they were on the robot.
+
+1. **Walk**: the app records LiDAR depth frames, the phone's tracked pose and a 12 MP still at each step (561 stills in a 240 s walk).
+2. **Check**: camera poses are checked against the LiDAR depth in photo pairs: median 0.42 cm (0.39 cm on the first walk).
+3. **Mesh**: the depth frames are fused into one surface on a 2 cm grid ([tools/world/depth_to_mesh.py](tools/world/depth_to_mesh.py)),
+   and each corner takes its colour from the photos that saw it (199,132 of 200,203 corners, a median of 12 photos each).
+4. **Physics**: the mesh is only drawn; the robot touches 6,367 boxes on a 5 cm grid plus the floor
+   ([tools/world/room_to_mujoco.py](tools/world/room_to_mujoco.py)).
+5. **Test**: drives, jobs with the hand, body edge cases, and the real brains on the robot's camera view.
+
+![A scanned room as a coloured mesh, the same room as collision boxes, and the simulated robot standing in it](docs/room-copy.jpg)
+
+*One indoor room, 3.70 x 4.12 m, from the second walk; made by [sim/show_room_figure.py](sim/show_room_figure.py).*
+
+- [**Jobs in the copy**](docs/sim-room-tasks.mp4) (simulated, current body, real speed, true positions): the eraser put down 1 mm
+  from its spot, the glue stick dropped and still standing, a toy block pushed 29.5 of 30 cm (1.4° off line)
+  ([sim/show_twin_tasks.py](sim/show_twin_tasks.py)).
+- [**Real brains, simulated robot**](docs/sim-room-brain.mp4) (previous body, real speed with pauses for the answers): three typed commands. The laptop's
+  gemma4:12b read each in about 0.6 s and named the right thing 3 of 3 times, though it called the job "go to" rather than
+  "pick". What the robot's camera would see went to the real iPhone; its own model (2.2-2.9 s) and the laptop's (1.6-1.8 s)
+  pointed, and the laptop's point, which steered the robot, was on the thing in 6 of 6 looks. Picked 3 of 3 (grip size taken
+  from the simulator), put down on the floor 1 of 3 ([sim/show_room_brain.py](sim/show_room_brain.py)).
+
+| Room copy, measured | Result | Source |
+|---|---|---|
+| Camera poses against LiDAR depth | median 0.39 cm and 0.42 cm (two walks) | [E19](docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan), [E21](docs/experiments/README.md#e21-higher-resolution-stills-and-a-guided-walk-for-the-room-splat) |
+| Random drives in the copy without entering walls or furniture by more than 1 cm | 20 of 20, deepest 3.5 mm | [E19](docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan) |
+| Body edge cases in the copy (spins, sudden reverses, door sills, a narrow passage, pushes into furniture) | see [The body](#the-body-designed-by-testing) | [E22](docs/experiments/README.md#e22-body-design-variants-on-an-edge-case-bench-in-a-scanned-room) |
+| Photo-real copy (Gaussian splat), held-out photos, target 25 dB | 24.2 dB; 24.1 dB with a cloud trainer; 22.6 dB from the second walk | [E19](docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan), [E20](docs/experiments/README.md#e20-room-splat-with-another-trainer-and-camera-pose-refinement), [E21](docs/experiments/README.md#e21-higher-resolution-stills-and-a-guided-walk-for-the-room-splat) |
+
+The splat is below its target, so the simulator draws the coloured mesh. On the first walk the lowest-scoring held-out views are
+ones no training photo covered; the cause of the second walk's lower score is not isolated. The copy's size has not yet been checked
+against tape measurements. Raw scan data (photos, depth, the mesh file) is not published.
+
 ## The body, designed by testing
 
 All sizes live in one file of CAD code ([cad/frame_parts.py](cad/frame_parts.py)), and the simulator
@@ -198,6 +242,8 @@ measured field of view.
 | [The same in the plain scene](docs/sim-objects.mp4) | current | 1.5x |
 | [Unsafe commands without and with the edge reflex](docs/sim-reflex.mp4) (stopping rule = the motor board's C code) | current | 1x |
 | [Three jobs on a small crowded table](docs/sim-small-desk.mp4): a hard case, 1 of 3 placed, the parked hand pushes another item | current | 4x |
+| [Jobs in a room copied from one phone scan](docs/sim-room-tasks.mp4): place, drop, push | current | 1x |
+| [Real brains (iPhone and laptop) steer the simulated robot in the room copy](docs/sim-room-brain.mp4) | previous | 1x, pauses for the answers |
 | [Look, point, pick](docs/sim-loop-v3.mp4) | previous | 1x |
 | [Head following a person](docs/sim-smart-head.mp4) | previous | 1x |
 | [Motor board's control loop: edge stop, speed cap, link drop](docs/sim-board.mp4) | previous | 1x |
@@ -236,7 +282,7 @@ The full register of experiments, including those whose claims were not met, is 
 | Folder | What is in it |
 |---|---|
 | `app/` | The iPhone app (Swift): the pet (`Pet*.swift`), the voice (`Kokoro/`), cameras, LiDAR, logging |
-| `tools/` | Build and run on the phone, the laptop brain server, tests and benchmarks |
+| `tools/` | Build and run on the phone, the laptop brain server, tests and benchmarks; `tools/world/` turns a phone scan into a simulator room |
 | `sim/` | The simulated robot and its tests |
 | `cad/` | The printed frame and the whole-robot model, as code |
 | `firmware/` | Motor-board code (reflex layer, servo bus, command link, control loop) and its tests; `firmware/esp32/` builds it for the board with Bluetooth LE |

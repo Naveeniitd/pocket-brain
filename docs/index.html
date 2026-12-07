@@ -122,6 +122,10 @@
   .films .wide { grid-column: 1 / -1; }
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 22px; counter-reset: s; }
   .steps figure img { aspect-ratio: 4 / 3; object-fit: cover; }
+  .flow { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; counter-reset: f; }
+  .flow li { border-top: 3px solid var(--ink); padding-top: 10px; font-size: 15px; color: var(--quiet); }
+  .flow li b { display: block; color: var(--ink); font-size: 16.5px; margin-bottom: 4px; }
+  .flow li b::before { counter-increment: f; content: counter(f) ". "; }
   .steps figcaption::before { counter-increment: s; content: counter(s) ". "; font-weight: 700; color: var(--ink); }
 
   /* the 3D model, loaded on request */
@@ -143,7 +147,7 @@
 
   @media (max-width: 860px) {
     .hero, .pair, .films, .thirds { grid-template-columns: 1fr; }
-    .steps { grid-template-columns: 1fr 1fr; }
+    .steps, .flow { grid-template-columns: 1fr 1fr; }
     .stack div { grid-template-columns: 34px 1fr; } .stack span, .stack em { grid-column: 2; text-align: left; }
     .results div { grid-template-columns: 1fr; gap: 4px; } .results .tag { justify-self: start; }
     .broken ul { columns: 1; } .nav .links a:not(:last-child) { display: none; }
@@ -155,7 +159,7 @@
 <body>
 
 <nav class="nav"><div class="wrap"><b>Pocket Brain</b>
-  <div class="links"><a href="#results">Results</a><a href="#body">Body</a><a href="#films">Films</a><a href="#experiments">Experiments</a>
+  <div class="links"><a href="#results">Results</a><a href="#room">Room</a><a href="#body">Body</a><a href="#films">Films</a><a href="#experiments">Experiments</a>
     <a href="#limits">Limitations</a><a href="https://github.com/Naveeniitd/pocket-brain">Code</a></div></div></nav>
 
 <header class="wrap hero">
@@ -256,7 +260,49 @@
   </div>
 </div></section>
 
-<section id="body"><div class="wrap">
+<section id="room"><div class="wrap">
+  <h2>A real room, copied into the simulator</h2>
+  <p class="lede">The phone's LiDAR, cameras and position tracking turn one walk through a real room into a world the simulator can use.
+    The robot then works in that copy, and the real brains, the phone's own model and the laptop's, answer as if they were on the robot.</p>
+  <ol class="flow">
+    <li><b>Walk</b>The app records LiDAR depth frames, the phone's tracked pose and a 12 MP still at each step: 561 stills in a 240 s walk.</li>
+    <li><b>Check</b>Camera poses are checked against the LiDAR depth in photo pairs: median 0.42 cm (0.39 cm on the first walk).</li>
+    <li><b>Mesh</b>The depth frames are fused into one surface on a 2 cm grid, and each corner takes its colour from the photos that saw it.</li>
+    <li><b>Physics</b>The mesh is only drawn. What the robot touches is 6,367 boxes on a 5 cm grid, plus the floor.</li>
+    <li><b>Test</b>Drives, jobs with the hand, edge cases for the body, and the real brains on the robot's camera view.</li>
+  </ol>
+
+  <figure style="margin-top:34px"><img src="room-copy.jpg" alt="A scanned room as a coloured mesh seen from above, the same room as collision boxes, and the simulated robot standing in it" loading="lazy">
+    <figcaption><span class="tag sim">simulator renders of a real phone scan</span>One indoor room, 3.70 x 4.12 m, from the second walk. Left: the coloured mesh
+      (199,132 of 200,203 corners coloured, a median of 12 photos each), cut at 1.1 m so the inside shows. Middle: the boxes the physics uses.
+      Right: the simulated robot (current body) in the copy.</figcaption></figure>
+
+  <div class="films">
+    <figure><video controls preload="none" poster="sim-room-tasks.jpg" src="sim-room-tasks.mp4"></video>
+      <figcaption><span class="tag sim">Simulated, current body, real speed</span>Three jobs in the copy from true positions: the eraser put down
+        1 mm from its spot, the glue stick dropped and still standing, a toy block pushed 29.5 of 30 cm (1.4° off line). Right: what the phone's two
+        cameras would see.</figcaption></figure>
+    <figure><video controls preload="none" poster="sim-room-brain.jpg" src="sim-room-brain.mp4"></video>
+      <figcaption><span class="tag">real brains</span><span class="tag sim">simulated robot, previous body, real speed with pauses for the answers</span>Three typed commands
+        ("bring me the toy dog"). The laptop's gemma4:12b read each in about 0.6 s and named the right thing 3 of 3 times, though it called the job
+        "go to" rather than "pick". What the robot's camera would see went to the real iPhone; its own model (2.2 to 2.9 s) and the laptop's
+        (1.6 to 1.8 s) pointed, and the laptop's point, which steered the robot, was on the thing in 6 of 6 looks. Picked 3 of 3 (grip size
+        taken from the simulator), put down on the floor 1 of 3.</figcaption></figure>
+  </div>
+
+  <div class="scroll"><table>
+    <tr><th>Room copy, measured</th><th>Result</th><th>Source</th></tr>
+    <tr><td>Camera poses against LiDAR depth</td><td class="n">median 0.39 cm and 0.42 cm (two walks)</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan">E19</a>, <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e21-higher-resolution-stills-and-a-guided-walk-for-the-room-splat">E21</a></td></tr>
+    <tr><td>Random drives in the copy without entering walls or furniture by more than 1 cm</td><td class="n">20 of 20, deepest 3.5 mm</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan">E19</a></td></tr>
+    <tr><td>Body edge cases in the copy: spins, sudden reverses, door sills, a narrow passage, pushes into furniture</td><td>see <a href="#body">The body</a></td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e22-body-design-variants-on-an-edge-case-bench-in-a-scanned-room">E22</a></td></tr>
+    <tr><td>Photo-real copy (Gaussian splat), held-out photos, target 25 dB</td><td class="n">24.2 dB; 24.1 dB with a cloud trainer; 22.6 dB from the second walk</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan">E19</a>, <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e20-room-splat-with-another-trainer-and-camera-pose-refinement">E20</a>, <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e21-higher-resolution-stills-and-a-guided-walk-for-the-room-splat">E21</a></td></tr>
+  </table></div>
+  <p class="lede">The splat is below its target, so the simulator draws the coloured mesh. On the first walk the lowest-scoring held-out
+    views are ones no training photo covered; the cause of the second walk's lower score is not isolated. The copy's size has not yet been
+    checked against tape measurements. Raw scan data (photos, depth, the mesh file) is not published.</p>
+</div></section>
+
+<section class="sheet" id="body"><div class="wrap">
   <h2>The body, designed by testing</h2>
   <p class="lede">All sizes live in one file of CAD code, and the simulator builds the robot from the same file. A body change is a variant run
     through the same tests on the same seed: clearance sweeps, picking and carrying, stress cases, the edge reflex, and an edge-case bench
@@ -333,7 +379,7 @@
   </div>
 </div></section>
 
-<section class="sheet" id="films"><div class="wrap">
+<section id="films"><div class="wrap">
   <h2>Films from the simulator</h2>
   <p class="lede">MuJoCo with real part weights, the same solids as the CAD, and a camera with the phone's measured field of view. Each film says
     which body it shows and how fast it plays.</p>
@@ -358,7 +404,7 @@
   </div>
 </div></section>
 
-<section id="experiments"><div class="wrap">
+<section class="sheet" id="experiments"><div class="wrap">
   <h2>Pointing at things, on a public benchmark</h2>
   <p class="lede">The slow brain must point at things for the hand. Measured on RefSpatial-Bench, 100 questions per set, one run. The score
     is the share of answered points inside the hand-made mask. Other models' numbers are the ones published on the dataset card, not re-measured here.</p>
@@ -376,6 +422,11 @@
       <div>RoboPoint<span style="width:9.3%"></span><code>9.3</code></div></div>
       <p class="lede">Our 95 % interval is 8 to 21. Finding free space is clearly weak.</p></div>
   </div>
+
+  <figure style="margin-top:40px"><img src="e5-answers-scan.jpg" alt="Twelve simulated views from the robot's camera with scanned real things, each with the named thing and two answer marks" loading="lazy">
+    <figcaption><span class="tag">real phone</span><span class="tag sim">simulated scenes</span>The same task from the robot's own low view: twelve
+      simulator pictures of scanned real things, sent to the real phone. Red: the phone's model; blue: the laptop's. Both were on the named thing 12 of 12
+      times (with plain shapes instead: 5 and 6 of 12). Source: <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e5-pointing-at-scanned-real-objects-from-the-robots-view">E5</a>.</figcaption></figure>
 
   <h2 style="margin-top:64px">Choosing the slow brain</h2>
   <p class="lede">The same 23 lines (English, Hindi, mixed, facts, memory, commands) and the same pictures on a 24 GB MacBook. One run per
