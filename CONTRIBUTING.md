@@ -10,7 +10,7 @@ Issues, questions, corrections and pull requests are welcome.
 - One change at a time; re-run the tests that passed before.
 
 ## Before opening a pull request
-- `python3 firmware/reflex/test_rules.py` and `python3 firmware/bus/test_bus.py` pass (they also run on every push).
+- `python3 firmware/reflex/test_rules.py`, `python3 firmware/bus/test_bus.py` and `python3 firmware/board/test_board.py` pass (they also run on every push).
 - If a result changed, update the results table in [README.md](README.md) and the project page (`docs/index.html`) together.
 - Do not add run logs, camera recordings, device identifiers, tokens, model files or downloaded datasets (see `.gitignore`).
 

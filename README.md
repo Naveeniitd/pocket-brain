@@ -70,6 +70,8 @@ All numbers are measured on the real phone unless marked simulated.
 | Point at a named thing in the robot's own view (simulator pictures of scanned real things, 12 scenes) | phone model 12 of 12 (2.2 s), laptop model 12 of 12 (1.7 s); with plain shapes it was 5 and 6 of 12 |
 | Recovery after one slow laptop answer (staged 6 s, typed test) | 11 of 12 lines answered by the laptop brain |
 | Desk-edge reflex (motor-board C code run inside the simulation; modelled sensors) | 200 unsafe commands: 174 leave the desk without the reflex, 0 with four look-down sensors |
+| Motor-board control loop with the simulated robot as its body (command frames, speed cap, reflex; modelled sensors) | 0 of 200 unsafe commands leave the desk; wheels at rest within 0.32 s of a link drop (20 of 20); requests above the 0.26 m/s cap never exceed it |
+| Command link parser (no hardware) | 0 of 995 corrupted frames accepted; 99.5 % of 19,005 intact frames accepted |
 | Servo bus code for the motor board (protocol test, no hardware) | 17 of 17 published reference packets reproduced byte for byte; 0 of 1500 corrupted replies accepted on an emulated bus |
 | Arm reach in simulation | 0.1-0.4 mm error inside the usable area |
 
@@ -103,7 +105,7 @@ doubled the score. Finding free space is clearly weak. Published numbers come fr
 ## Scope and limitations
 
 - Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.
-- Motor-board firmware (reflex, servo bus) is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.
+- Motor-board firmware (reflex, servo bus, command link, control loop) is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.
 - Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.
 - Spoken interruption (barge-in) is not supported.
 - Language can carry over from the previous turn in mixed English/Hindi conversations.
@@ -142,7 +144,7 @@ left the old renderer, middle MuJoCo's physically based renderer, right the room
 | `tools/` | Build and run on the phone, the laptop brain server, tests and benchmarks |
 | `sim/` | The simulated robot and its tests |
 | `cad/` | The printed frame and the whole-robot model, as code |
-| `firmware/` | Motor-board code (reflex layer, servo bus) and its tests |
+| `firmware/` | Motor-board code (reflex layer, servo bus, command link, control loop) and its tests |
 | `docs/` | Project page, figures and videos |
 
 ## Running it
@@ -164,6 +166,10 @@ python3 firmware/reflex/test_rules.py
 
 ```bash
 python3 firmware/bus/test_bus.py
+```
+
+```bash
+python3 firmware/board/test_board.py
 ```
 
 Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
