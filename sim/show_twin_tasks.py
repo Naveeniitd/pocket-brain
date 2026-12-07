@@ -3,7 +3,7 @@
     .venv/bin/python sim/show_twin_tasks.py build/twin/<scan>                 run, print what happened
     ROBOT_WATCH=1 .venv/bin/mjpython sim/show_twin_tasks.py build/twin/<scan>  the same in a live window (1 = real speed)
     .venv/bin/python sim/show_twin_tasks.py build/twin/<scan> film            video -> build/twin/<scan>/robot-tasks.mp4
-                                                                              (room drawn cut away above 45 cm)
+        three views: outside the robot (room drawn cut away above 45 cm), the phone's main camera and its front camera
 
 The room comes from tools/world/room_to_mujoco.py. Small things (sim/objects.py) are put on the open floor where the room
 copy has the most space around it. Positions are TRUE simulator values (no camera or vision model in this show), the arm
@@ -75,7 +75,7 @@ def main():
     things = [objects.thing("eraser", cx + 0.22, cy + 0.10, 0.4),
               objects.thing("glue stick", cx + 0.20, cy - 0.20),
               dict(BLOCK, name="toy_block", kind="toy block", x=cx - 0.18, y=cy + 0.02, yaw=0.0)]
-    model, data = twin.scene(room_dir, things, look=cutaway(room_dir) if FILM else "room.obj")
+    model, data = twin.scene(room_dir, things, cutaway=cutaway(room_dir) if FILM else None)
     q = data.joint("base").qpos
     q[0], q[1], q[3:7] = cx - 0.05, cy - 0.05, (1, 0, 0, 0)
     mujoco.mj_forward(model, data)
@@ -90,11 +90,15 @@ def main():
         frames.mkdir()
         model.vis.global_.offwidth, model.vis.global_.offheight = 1280, 720
         renderer = mujoco.Renderer(model, 720, 1280)
+        eye = mujoco.Renderer(model, 360, 480)                     # phone views, 4:3 like the phone's pictures
         cam = mujoco.MjvCamera()
         cam.distance, cam.azimuth, cam.elevation = 1.0, 135, -50
-        opt = mujoco.MjvOption()
-        opt.geomgroup[:] = [1, 1, 1, 0, 0, 0]
+        outside = mujoco.MjvOption()
+        outside.geomgroup[:] = [1, 1, 1, 0, 0, 1]                 # robot, things, room cut away above 45 cm
+        inside = mujoco.MjvOption()
+        inside.geomgroup[:] = [1, 1, 1, 0, 1, 0]                  # the whole room, as the phone would see it
         font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 30)
+        small = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 22)
         film = {"n": 0, "steps": 0, "text": ""}
 
         def hook(m, d):
@@ -103,12 +107,21 @@ def main():
                 return
             bx, by, _ = bot.base_pose(d)
             cam.lookat[:] = (bx, by, 0.08)
-            renderer.update_scene(d, cam, opt)
-            pic = Image.fromarray(renderer.render())
+            renderer.update_scene(d, cam, outside)
+            pic = Image.new("RGB", (1760, 720))
+            pic.paste(Image.fromarray(renderer.render()), (0, 0))
+            for row, (name, label) in enumerate((("phone", "Phone main camera (back)"), ("front", "Phone front camera (screen side)"))):
+                eye.update_scene(d, name, inside)
+                pic.paste(Image.fromarray(eye.render()), (1280, 360 * row))
             draw = ImageDraw.Draw(pic)
             draw.rectangle((0, 0, 1280, 96), fill=(20, 20, 20))
             draw.text((24, 10), film["text"], font=font, fill=(255, 255, 255))
-            draw.text((24, 52), "Simulated robot in a room copied from one phone scan (cut away above 45 cm); true positions, no vision", font=font, fill=(170, 170, 170))
+            draw.text((24, 52), "Simulated robot in a room copied from one phone scan; true positions, no vision", font=small, fill=(170, 170, 170))
+            for row, label in enumerate(("Phone main camera (back)", "Phone front camera (screen side)")):
+                draw.rectangle((1280, 360 * row, 1760, 360 * row + 32), fill=(20, 20, 20))
+                draw.text((1290, 360 * row + 4), label, font=small, fill=(255, 255, 255))
+            draw.line((1280, 0, 1280, 720), fill=(20, 20, 20), width=3)
+            draw.line((1280, 360, 1760, 360), fill=(20, 20, 20), width=3)
             pic.save(frames / f"{film['n']:05d}.png")
             film["n"] += 1
         bot.STEP_HOOK = hook

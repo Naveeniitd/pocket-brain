@@ -27,12 +27,19 @@ bot.set_parts("prototype")
 CLEAR = 0.20                     # m to the nearest occupied cell, for starts and goals
 
 
-def scene(room_dir, blocks=(), look="room.obj"):
+def scene(room_dir, blocks=(), look="room.obj", cutaway=None):
     """The robot (robot_v3) standing in the room copy, with loose things `blocks` (see robot_v3._blocks_xml).
-    `look`: the mesh file drawn for the room (collisions always come from room.xml's boxes)."""
+    `look`: the mesh file drawn for the room (collisions always come from room.xml's boxes).
+    `cutaway`: a second look mesh; then the full room is drawn in geom group 4 and the cutaway in group 5, so each camera
+    can pick one (MjvOption.geomgroup)."""
     room = (room_dir / "room.xml").read_text()
     body = room[room.index("<body name=\"room\">"): room.index("</worldbody>")]
     mesh = f'<mesh name="room" file="{(room_dir / look).resolve()}"/>'
+    if cutaway:
+        mesh += f'<mesh name="room_cut" file="{(room_dir / cutaway).resolve()}"/>'
+        look_geom = body[body.index('<geom name="room_look"'):].split("/>", 1)[0] + "/>"
+        cut_geom = look_geom.replace('name="room_look"', 'name="room_cut"').replace('mesh="room"', 'mesh="room_cut"')
+        body = body.replace(look_geom, look_geom.replace('group="1"', 'group="4"') + "\n" + cut_geom.replace('group="1"', 'group="5"'), 1)
     orig = bot.xml
 
     def patched(blocks=(), payload=0.0):
