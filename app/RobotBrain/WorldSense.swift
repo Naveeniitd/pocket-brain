@@ -10,6 +10,10 @@
 //   kNN-colour.jpg, kNN-depth.bin, kNN-confidence.bin, kNN-meta.json   one set per keyframe (same layout as LidarCapture)
 //   mesh-vertices.bin (Float32 x y z, world frame), mesh-classes.bin (one byte per vertex), path.bin (Float32 t x y z)
 //   world.arworldmap  ARKit's own saved map (for finding the same place again in a later session)
+//   mesh-faces.bin (UInt32 a b c per triangle, indices into mesh-vertices.bin), mesh-face-classes.bin (one byte per triangle)
+// Scan setting (BRAIN_WORLD_SCAN=1), for building a copy of the room for the simulator (mesh) and a Gaussian splat (photos):
+// up to 900 full-size photos, one each 8 cm or 6 degrees, none while the phone moves fast (blur); exposure and white
+// balance locked after the still phase so every photo has the same brightness; no face tracking. Names kNNN-*.
 import ARKit
 import AudioToolbox
 import RealityKit
@@ -38,6 +42,12 @@ final class WorldSense: NSObject, ARSessionDelegate {
     private var planes: [UUID: ARPlaneAnchor] = [:]
     private var meshes: [UUID: ARMeshAnchor] = [:]
     private var ended = false
+    private var scan = false
+    private let writer = DispatchQueue(label: "world.write")    // photo encoding, off the ARKit queue
+    private var pending = 0                                     // photos waiting in the writer (ARKit queue only)
+    private var cameraLocked = false
+    private var speedNow: Float = 0, turnNow: Float = 0         // between the last two frames, m/s and degrees/s
+    private var skippedMoving = 0
 
     private lazy var folder: URL? = {
         guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
@@ -50,6 +60,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
     func start(on session: ARSession, seconds: Double) {
         self.seconds = seconds
         self.session = session
+        scan = BrainLog.setting("BRAIN_WORLD_SCAN") == "1"
         let config = ARWorldTrackingConfiguration()
         config.worldAlignment = .gravity
         config.planeDetection = [.horizontal, .vertical]
@@ -65,7 +76,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
             config.sceneReconstruction = .mesh
             mesh = "plain"
         }
-        if BrainLog.setting("BRAIN_WORLD_FACE") != "0", ARWorldTrackingConfiguration.supportsUserFaceTracking {
+        if !scan, BrainLog.setting("BRAIN_WORLD_FACE") != "0", ARWorldTrackingConfiguration.supportsUserFaceTracking {
             config.userFaceTrackingEnabled = true
             faceOn = true
         }
@@ -75,7 +86,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
         let f = config.videoFormat
         BrainLog.event("world_start", ["seconds": seconds, "lidar_depth": depth, "mesh": mesh, "front_face": faceOn,
                                        "picture": "\(Int(f.imageResolution.width))x\(Int(f.imageResolution.height))",
-                                       "frames_per_second": f.framesPerSecond, "folder": folder?.lastPathComponent ?? ""])
+                                       "frames_per_second": f.framesPerSecond, "scan": scan, "folder": folder?.lastPathComponent ?? ""])
     }
 
     // MARK: anchors (planes, mesh pieces)
@@ -141,6 +152,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
                 let step = simd_distance(pose.columns.3, before.columns.3)
                 let dt = Float(t - lastPoseTime)
                 if step < 0.5 {                       // a bigger step in one frame is a jump of the map, not walking
+                    speedNow = step / dt; turnNow = Self.angle(before, pose) / dt
                     pathM += step
                     topSpeed = max(topSpeed, step / dt)
                     topTurn = max(topTurn, Self.angle(before, pose) / dt)
@@ -149,10 +161,17 @@ final class WorldSense: NSObject, ARSessionDelegate {
             lastPose = pose; lastPoseTime = t
             var row: [Float32] = [Float32(t), pose.columns.3.x, pose.columns.3.y, pose.columns.3.z]
             path.append(Data(bytes: &row, count: 16))
-            // A keyframe: the first good view, then whenever the phone moved 0.25 m or turned 25 degrees since the last one.
-            if keyframes < 80, keyPose.map({ simd_distance($0.columns.3, pose.columns.3) > 0.25 || Self.angle($0, pose) > 25 }) ?? true {
-                saveKeyframe(frame, t)
-                keyPose = pose
+            if scan, !cameraLocked, t > WorldSense.stillSeconds { lockCamera() }
+            // A keyframe: the first good view, then whenever the phone moved 0.25 m or turned 25 degrees since the last one
+            // (scan: 8 cm or 6 degrees, and only while it moves slowly enough for a sharp photo).
+            let limit = scan ? 900 : 80, move: Float = scan ? 0.08 : 0.25, turn: Float = scan ? 6 : 25
+            if keyframes < limit, keyPose.map({ simd_distance($0.columns.3, pose.columns.3) > move || Self.angle($0, pose) > turn }) ?? true {
+                if scan, speedNow > 0.6 || turnNow > 45 || pending > 4 {
+                    skippedMoving += 1
+                } else {
+                    saveKeyframe(frame, t)
+                    keyPose = pose
+                }
             }
         }
 
@@ -228,9 +247,26 @@ final class WorldSense: NSObject, ARSessionDelegate {
         return data
     }
 
+    /// Scan setting: keep exposure and white balance where they are now, so the photos agree in brightness and colour.
+    private func lockCamera() {
+        cameraLocked = true
+        guard let device = ARWorldTrackingConfiguration.configurableCaptureDeviceForPrimaryCamera else {
+            BrainLog.event("world_camera_lock", ["ok": false, "why": "no device"]); return
+        }
+        do {
+            try device.lockForConfiguration()
+            if device.isExposureModeSupported(.locked) { device.exposureMode = .locked }
+            if device.isWhiteBalanceModeSupported(.locked) { device.whiteBalanceMode = .locked }
+            device.unlockForConfiguration()
+            BrainLog.event("world_camera_lock", ["ok": true, "exposure_s": device.exposureDuration.seconds, "iso": device.iso])
+        } catch {
+            BrainLog.event("world_camera_lock", ["ok": false, "why": error.localizedDescription])
+        }
+    }
+
     private func saveKeyframe(_ frame: ARFrame, _ t: Double) {
         guard let folder else { return }
-        let name = String(format: "k%02d", keyframes)
+        let name = String(format: scan ? "k%03d" : "k%02d", keyframes)
         var meta: [String: Any] = [:]
         if let depth = frame.sceneDepth {
             try? bytes(depth.depthMap, bytesPerPixel: 4).write(to: folder.appendingPathComponent("\(name)-depth.bin"))
@@ -240,16 +276,23 @@ final class WorldSense: NSObject, ARSessionDelegate {
             meta["depth_width"] = CVPixelBufferGetWidth(depth.depthMap)
             meta["depth_height"] = CVPixelBufferGetHeight(depth.depthMap)
         }
-        // The colour picture is saved at one third size (640 wide); the camera numbers below are for the full picture.
-        let image = CIImage(cvPixelBuffer: frame.capturedImage).transformed(by: CGAffineTransform(scaleX: 1.0 / 3, y: 1.0 / 3))
-        if let jpeg = context.jpegRepresentation(of: image, colorSpace: CGColorSpaceCreateDeviceRGB(), options: [:]) {
-            try? jpeg.write(to: folder.appendingPathComponent("\(name)-colour.jpg"))
+        // The colour picture is saved at one third size (640 wide; scan: full size); the camera numbers below are for the full picture.
+        let scale = scan ? 1.0 : 1.0 / 3
+        let image = CIImage(cvPixelBuffer: frame.capturedImage).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let file = folder.appendingPathComponent("\(name)-colour.jpg"), context = self.context
+        pending += 1
+        writer.async { [weak self] in
+            let quality = [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.92]
+            if let jpeg = context.jpegRepresentation(of: image, colorSpace: CGColorSpaceCreateDeviceRGB(), options: quality) {
+                try? jpeg.write(to: file)
+            }
+            self?.queue.async { self?.pending -= 1 }
         }
         let k = frame.camera.intrinsics, m = frame.camera.transform
         meta["t_s"] = t
         meta["image_width"] = Int(frame.camera.imageResolution.width)
         meta["image_height"] = Int(frame.camera.imageResolution.height)
-        meta["saved_scale"] = 1.0 / 3
+        meta["saved_scale"] = scale
         meta["fx"] = k[0][0]; meta["fy"] = k[1][1]; meta["cx"] = k[2][0]; meta["cy"] = k[2][1]
         meta["camera_transform"] = (0..<4).map { c in (0..<4).map { r in m[c][r] } }
         if let json = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted]) {
@@ -263,7 +306,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
 
     /// Writes all mesh corners in the world frame with one class byte each; returns triangles per class.
     private func saveMesh() -> (triangles: [String: Int], vertices: Int) {
-        var points = Data(), classes = Data(), perClass: [String: Int] = [:], total = 0
+        var points = Data(), classes = Data(), faces = Data(), faceClasses = Data(), perClass: [String: Int] = [:], total = 0
         for anchor in meshes.values {
             let g = anchor.geometry
             let vBase = g.vertices.buffer.contents().advanced(by: g.vertices.offset)
@@ -273,6 +316,13 @@ final class WorldSense: NSObject, ARSessionDelegate {
             for f in 0..<g.faces.count {
                 let c = cBase.map { $0.advanced(by: f * (g.classification?.stride ?? 1)).assumingMemoryBound(to: UInt8.self).pointee } ?? 0
                 perClass[Self.meshNames[Int(c) < Self.meshNames.count ? Int(c) : 0], default: 0] += 1
+                if g.faces.indexCountPerPrimitive == 3, g.faces.bytesPerIndex == 4 {
+                    for i in 0..<3 {
+                        var index = UInt32(total) + fBase.advanced(by: (f * 3 + i) * 4).assumingMemoryBound(to: UInt32.self).pointee
+                        faces.append(Data(bytes: &index, count: 4))
+                    }
+                    faceClasses.append(c)
+                }
                 for i in 0..<g.faces.indexCountPerPrimitive where g.faces.bytesPerIndex == 4 {
                     let index = fBase.advanced(by: (f * g.faces.indexCountPerPrimitive + i) * 4).assumingMemoryBound(to: UInt32.self).pointee
                     if Int(index) < vertexClass.count, c != 0 || vertexClass[Int(index)] == 0 { vertexClass[Int(index)] = c }
@@ -290,12 +340,15 @@ final class WorldSense: NSObject, ARSessionDelegate {
         if let folder {
             try? points.write(to: folder.appendingPathComponent("mesh-vertices.bin"))
             try? classes.write(to: folder.appendingPathComponent("mesh-classes.bin"))
+            try? faces.write(to: folder.appendingPathComponent("mesh-faces.bin"))
+            try? faceClasses.write(to: folder.appendingPathComponent("mesh-face-classes.bin"))
         }
         return (perClass, total)
     }
 
     private func finish(_ session: ARSession, _ t: Double) {
         if let folder { try? path.write(to: folder.appendingPathComponent("path.bin")) }
+        writer.sync {}                                      // every photo written before the end
         let mesh = saveMesh()
         var summary: [String: Any] = [
             "seconds": (t * 10).rounded() / 10, "frames": frames, "frames_per_second": (Double(frames) / t * 10).rounded() / 10,
@@ -303,7 +356,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
             "tracking_other_frames": notNormal, "path_m": Self.r2(pathM),
             "top_speed_m_s": Self.r2(topSpeed), "top_turn_deg_s": Int(topTurn),
             "planes": planeCounts(), "mesh_pieces": meshes.count, "mesh_vertices": mesh.vertices, "mesh_triangles": mesh.triangles,
-            "keyframes": keyframes, "front_face": faceOn, "most_faces": mostFaces,
+            "keyframes": keyframes, "scan": scan, "skipped_moving": skippedMoving, "front_face": faceOn, "most_faces": mostFaces,
             "face_share": (Double(framesWithFace) / Double(max(frames, 1)) * 1000).rounded() / 1000,
             "folder": folder?.lastPathComponent ?? ""]
         if let first, let last {

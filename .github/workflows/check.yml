@@ -11,5 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python packages for the scene tests
+        run: pip install mujoco numpy pillow
       - name: Hardware-free tests (reflex rules, servo bus, board loop; list in tools/check.sh)
         run: tools/check.sh

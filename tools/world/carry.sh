@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One world-sensing run with the phone carried by hand.
-#   tools/world/carry.sh [seconds, default 90] [noface] [--no-build]
+#   tools/world/carry.sh [seconds, default 90] [noface] [scan] [--no-build]
+# scan: photos and mesh for the room copy (BRAIN_WORLD_SCAN=1, see WorldSense.swift); walk slowly, about 0.3 m/s
 # Starts the app in mode BRAIN_WORLD (the screen says what to do: keep still on the mark, walk, put it back), waits,
 # copies the phone's files to logs/phone/ and prints the numbers and a picture of the mapped room (tools/world/summary.py).
 # The cable may be pulled after the app has started: the phone keeps its own log. Plug it in again before the copy.
@@ -10,6 +11,7 @@ seconds=90; extra=()
 for a in "$@"; do
   case "$a" in
     noface) extra+=(--env BRAIN_WORLD_FACE=0) ;;
+    scan) extra+=(--env BRAIN_WORLD_SCAN=1) ;;
     --no-build) extra+=(--no-build) ;;
     *) seconds="$a" ;;
   esac
