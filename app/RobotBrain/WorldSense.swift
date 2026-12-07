@@ -14,6 +14,9 @@
 // Scan setting (BRAIN_WORLD_SCAN=1), for building a copy of the room for the simulator (mesh) and a Gaussian splat (photos):
 // up to 900 full-size photos, one each 8 cm or 6 degrees, none while the phone moves fast (blur); exposure and white
 // balance locked after the still phase so every photo has the same brightness; no face tracking. Names kNNN-*.
+// Scan v2 (BRAIN_WORLD_SCAN=2): the same, but each photo is a separate high-resolution still (ARSession.captureHighResolutionFrame,
+// iOS 16+) taken in the video format ARKit recommends for stills; every video format the phone offers is logged (`world_formats`);
+// the screen says "Slower" when the phone moves too fast and counts photos per height above the floor (low, middle, high).
 import ARKit
 import AudioToolbox
 import RealityKit
@@ -48,6 +51,17 @@ final class WorldSense: NSObject, ARSessionDelegate {
     private var cameraLocked = false
     private var speedNow: Float = 0, turnNow: Float = 0         // between the last two frames, m/s and degrees/s
     private var skippedMoving = 0
+    private var v2 = false                                      // scan v2: high-resolution stills, guidance on screen
+    private var stillInFlight = false, stillFailed = 0, skippedBusy = 0
+    private var floorY: Float?                                  // lowest floor surface seen, world y
+    private var bands = [0, 0, 0]                               // photos taken low (< 0.5 m), middle, high (> 1.2 m) above the floor
+    private var captureMs: [Int] = []
+    private var bench = false, lastKeyTime = 0.0
+    private static let statusLock = NSLock()
+    private static var statusText = ""
+    /// Scan v2 guidance for the screen ("" otherwise); written on the ARKit queue, read on the main thread.
+    static func status() -> String { statusLock.lock(); defer { statusLock.unlock() }; return statusText }
+    private static func setStatus(_ text: String) { statusLock.lock(); statusText = text; statusLock.unlock() }
 
     private lazy var folder: URL? = {
         guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
@@ -60,7 +74,10 @@ final class WorldSense: NSObject, ARSessionDelegate {
     func start(on session: ARSession, seconds: Double) {
         self.seconds = seconds
         self.session = session
-        scan = BrainLog.setting("BRAIN_WORLD_SCAN") == "1"
+        let level = BrainLog.setting("BRAIN_WORLD_SCAN") ?? "0"
+        scan = level == "1" || level == "2"
+        v2 = level == "2"
+        bench = v2 && BrainLog.setting("BRAIN_WORLD_SCAN_BENCH") == "1"
         let config = ARWorldTrackingConfiguration()
         config.worldAlignment = .gravity
         config.planeDetection = [.horizontal, .vertical]
@@ -80,6 +97,20 @@ final class WorldSense: NSObject, ARSessionDelegate {
             config.userFaceTrackingEnabled = true
             faceOn = true
         }
+        if v2 {
+            func describe(_ f: ARConfiguration.VideoFormat?) -> [String: Any] {
+                guard let f else { return [:] }
+                return ["picture": "\(Int(f.imageResolution.width))x\(Int(f.imageResolution.height))", "fps": f.framesPerSecond,
+                        "camera": f.captureDeviceType.rawValue, "position": f.captureDevicePosition.rawValue,
+                        "hdr": f.isVideoHDRSupported, "for_stills": f.isRecommendedForHighResolutionFrameCapturing]
+            }
+            let still = ARWorldTrackingConfiguration.recommendedVideoFormatForHighResolutionFrameCapturing
+            BrainLog.event("world_formats", ["formats": ARWorldTrackingConfiguration.supportedVideoFormats.map { describe($0) },
+                                             "recommended_for_stills": describe(still),
+                                             "recommended_4k": describe(ARWorldTrackingConfiguration.recommendedVideoFormatFor4KResolution)])
+            if let still { config.videoFormat = still }
+            if let folder { BrainLog.event("camera_census", CameraCensus.write(to: folder)) }
+        }
         session.delegate = self
         session.delegateQueue = queue
         session.run(config)
@@ -98,7 +129,13 @@ final class WorldSense: NSObject, ARSessionDelegate {
     }
     private func keep(_ anchors: [ARAnchor]) {
         for a in anchors {
-            if let p = a as? ARPlaneAnchor { planes[p.identifier] = p }
+            if let p = a as? ARPlaneAnchor {
+                planes[p.identifier] = p
+                if p.classification == .floor {
+                    let y = (p.transform * SIMD4<Float>(p.center.x, p.center.y, p.center.z, 1)).y
+                    floorY = min(floorY ?? y, y)
+                }
+            }
             if let m = a as? ARMeshAnchor { meshes[m.identifier] = m }
         }
     }
@@ -165,9 +202,13 @@ final class WorldSense: NSObject, ARSessionDelegate {
             // A keyframe: the first good view, then whenever the phone moved 0.25 m or turned 25 degrees since the last one
             // (scan: 8 cm or 6 degrees, and only while it moves slowly enough for a sharp photo).
             let limit = scan ? 900 : 80, move: Float = scan ? 0.08 : 0.25, turn: Float = scan ? 6 : 25
-            if keyframes < limit, keyPose.map({ simd_distance($0.columns.3, pose.columns.3) > move || Self.angle($0, pose) > turn }) ?? true {
+            // BRAIN_WORLD_SCAN_BENCH=1 (desk test, phone not moving): a photo every second as if it had moved.
+            let benchDue = bench && t - lastKeyTime >= 1
+            if keyframes < limit, benchDue || (keyPose.map({ simd_distance($0.columns.3, pose.columns.3) > move || Self.angle($0, pose) > turn }) ?? true) {
                 if scan, speedNow > 0.6 || turnNow > 45 || pending > 4 {
                     skippedMoving += 1
+                } else if v2 {
+                    if stillInFlight { skippedBusy += 1 } else { requestStill(t); keyPose = pose; lastKeyTime = t }
                 } else {
                     saveKeyframe(frame, t)
                     keyPose = pose
@@ -175,6 +216,11 @@ final class WorldSense: NSObject, ARSessionDelegate {
             }
         }
 
+        if v2 {
+            let slow = speedNow > 0.35 || turnNow > 30
+            let height = floorY.map { String(format: "%.1f m up", pose.columns.3.y - $0) } ?? "floor not seen yet"
+            Self.setStatus("\(slow ? "SLOWER  " : "")\(keyframes) photos, \(height)\nlow \(bands[0])  middle \(bands[1])  high \(bands[2])")
+        }
         if t - lastTick >= 1 {
             let p = pose.columns.3
             var tick: [String: Any] = [
@@ -264,6 +310,31 @@ final class WorldSense: NSObject, ARSessionDelegate {
         }
     }
 
+    /// Scan v2: ask ARKit for a high-resolution still now; it arrives a little later with its own pose and camera numbers.
+    private func requestStill(_ t: Double) {
+        guard let session else { return }
+        stillInFlight = true
+        let asked = CACurrentMediaTime()
+        session.captureHighResolutionFrame { [weak self] frame, error in
+            guard let self else { return }
+            self.queue.async {
+                self.stillInFlight = false
+                guard !self.ended else { return }
+                if let frame {
+                    self.captureMs.append(Int((CACurrentMediaTime() - asked) * 1000))
+                    if let floor = self.floorY {
+                        let up = frame.camera.transform.columns.3.y - floor
+                        self.bands[up < 0.5 ? 0 : up > 1.2 ? 2 : 1] += 1
+                    }
+                    self.saveKeyframe(frame, frame.timestamp - (self.firstTime ?? frame.timestamp))
+                } else {
+                    self.stillFailed += 1
+                    if self.stillFailed <= 3 { BrainLog.event("world_still_failed", ["why": error?.localizedDescription ?? "", "t_s": t]) }
+                }
+            }
+        }
+    }
+
     private func saveKeyframe(_ frame: ARFrame, _ t: Double) {
         guard let folder else { return }
         let name = String(format: scan ? "k%03d" : "k%02d", keyframes)
@@ -293,6 +364,9 @@ final class WorldSense: NSObject, ARSessionDelegate {
         meta["image_width"] = Int(frame.camera.imageResolution.width)
         meta["image_height"] = Int(frame.camera.imageResolution.height)
         meta["saved_scale"] = scale
+        meta["pixels"] = [CVPixelBufferGetWidth(frame.capturedImage), CVPixelBufferGetHeight(frame.capturedImage)]
+        meta["high_res_still"] = v2
+        if v2, let ms = captureMs.last { meta["capture_ms"] = ms }
         meta["fx"] = k[0][0]; meta["fy"] = k[1][1]; meta["cx"] = k[2][0]; meta["cy"] = k[2][1]
         meta["camera_transform"] = (0..<4).map { c in (0..<4).map { r in m[c][r] } }
         if let json = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted]) {
@@ -356,7 +430,9 @@ final class WorldSense: NSObject, ARSessionDelegate {
             "tracking_other_frames": notNormal, "path_m": Self.r2(pathM),
             "top_speed_m_s": Self.r2(topSpeed), "top_turn_deg_s": Int(topTurn),
             "planes": planeCounts(), "mesh_pieces": meshes.count, "mesh_vertices": mesh.vertices, "mesh_triangles": mesh.triangles,
-            "keyframes": keyframes, "scan": scan, "skipped_moving": skippedMoving, "front_face": faceOn, "most_faces": mostFaces,
+            "keyframes": keyframes, "scan": scan, "scan_v2": v2, "skipped_moving": skippedMoving, "skipped_busy": skippedBusy,
+            "stills_failed": stillFailed, "height_bands_low_mid_high": bands, "floor_seen": floorY != nil,
+            "capture_ms_median": captureMs.sorted().dropFirst(captureMs.count / 2).first ?? -1, "capture_ms_max": captureMs.max() ?? -1, "front_face": faceOn, "most_faces": mostFaces,
             "face_share": (Double(framesWithFace) / Double(max(frames, 1)) * 1000).rounded() / 1000,
             "folder": folder?.lastPathComponent ?? ""]
         if let first, let last {
@@ -410,6 +486,8 @@ struct WorldSenseScreen: View {
             TimelineView(.periodic(from: .now, by: 0.5)) { now in
                 let t = now.date.timeIntervalSince(began), left = Int(seconds - t)
                 let back = t > seconds - WorldSense.returnSeconds
+                let status = WorldSense.status()
+                VStack(spacing: 10) {
                 Text(t < WorldSense.stillSeconds ? "Keep me still on the mark"
                      : left <= 3 ? "Keep still" : back ? "Put me back on the mark  \(left) s" : "Walk slowly  \(left) s")
                     .font(.system(size: 30, weight: .bold)).foregroundStyle(.white)
@@ -418,6 +496,12 @@ struct WorldSenseScreen: View {
                     .onChange(of: back) { _, now in
                         if now, !buzzed { buzzed = true; AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
                     }
+                if !status.isEmpty {
+                    Text(status).font(.system(size: 24, weight: .semibold)).foregroundStyle(status.hasPrefix("SLOWER") ? .yellow : .white)
+                        .multilineTextAlignment(.center).padding(10)
+                        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                }
+                }
             }
         }
     }
