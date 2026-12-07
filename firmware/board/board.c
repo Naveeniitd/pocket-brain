@@ -45,6 +45,11 @@ static void command(board *b, uint32_t now_ms) {
         break;
     case LINK_ALIVE:
         break;
+    case LINK_PING: {
+        uint8_t frame[LINK_MAX_PAYLOAD + 4];
+        b->hardware.to_phone(b->hardware.hw, frame, link_frame(frame, LINK_PONG, p->payload, p->length));
+        break;
+    }
     default:
         return;
     }

@@ -4,6 +4,7 @@
   .venv/bin/python sim/test_board.py [runs, default 200]
   ROBOT_WATCH=1 .venv/bin/mjpython sim/test_board.py show       a few drives in the live window
   .venv/bin/python sim/test_board.py film                       the same drives as a video -> docs/sim-board.mp4
+  .venv/bin/python sim/test_board.py radio [seconds]            real time, commands from the phone over Bluetooth (tools/board/fake_board.sh)
 
 Commands go in as link frames, 20 a second, exactly as the phone will send them (firmware/board/link.h); the board's C loop
 (firmware/board/board.c) parses them, caps the speed, applies the reflex and commands the wheels of the SIMULATED robot on a
@@ -121,6 +122,81 @@ def bad_command(rng):
         return kind, v, rng.choice([-1, 1]) * rng.uniform(0.1, 1.0) * abs(v) / 0.30
     return kind, 0.0, rng.choice([-1, 1]) * rng.uniform(0.5, 1.5)
 
+
+if "radio" in sys.argv:
+    # The board's loop in real time, fed over the air: the stand-in radio (tools/board/fake_board.sh) hands the phone's bytes
+    # to UDP 47001 and takes the board's frames on UDP 47002. Ends by itself; prints one line of numbers; log logs/radio-<time>.json
+    import socket
+    seconds = float(next((a for a in sys.argv[1:] if a.replace(".", "").isdigit()), 75))
+    rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    rx.bind(("127.0.0.1", 47001))
+    rx.setblocking(False)
+    tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    mujoco.mj_resetData(model, data)
+    data.qpos[:], data.ctrl[:] = start_q, start_ctrl
+    mujoco.mj_forward(model, data)
+    bot.wheels(data, 0, 0)
+    bot.say("Driven by the phone over Bluetooth")
+    bot.step(model, data, 0.3)
+    rig = Rig(on_wheels=lambda left, right: bot.wheels(data, left / 1000 / bot.WHEEL_R, right / 1000 / bot.WHEEL_R), cap_mm_s=CAP * 1000,
+              desk_mm=int(SENSOR_Z * 1000))
+    noise = random.Random(21)
+    held, due, geom = [None] * 4, [0.008 * i for i in range(4)], np.zeros(1, dtype=np.int32)
+    arrivals, lost, moving, worst, fell, sent_to_phone, first, last_good, was_lost, late = [], [], [], margin(data), False, 0, None, 0, True, 0
+    began_wall = time.time()
+    tick = 0
+    while True:
+        t = tick * 0.010
+        wall = time.time() - began_wall
+        if wall > seconds or (first is not None and wall - arrivals[-1] > 5 and wall - first > 10):
+            break
+        if t > wall:
+            time.sleep(t - wall)
+        else:
+            late += wall - t > 0.02
+        now = int(round(t * 1000))
+        while True:
+            try:
+                packet = rx.recv(512)
+            except BlockingIOError:
+                break
+            rig.feed(packet, now)
+        if rig.board.parser.good != last_good:
+            last_good = rig.board.parser.good
+            arrivals.append(time.time() - began_wall)
+            first = first if first is not None else arrivals[-1]
+        for i, (sx, sy) in enumerate(SENSORS):
+            if t >= due[i]:
+                due[i] += PERIOD
+                if held[i] is not None and noise.random() > MISSING:
+                    lib.board_sensor(ctypes.byref(rig.board), i, held[i], now)
+                d = mujoco.mj_ray(model, data, world(data, sx, sy, SENSOR_Z + data.body("base").xpos[2] - start_q[2]), np.array([0, 0, -1.0]), None, 1, BASE, geom)
+                held[i] = 0xFFFF if d < 0 or d > 1.2 else max(0, int(round(d * 1000 + noise.gauss(0, NOISE_MM))))
+        rig.tick(now)
+        for frame in rig.to_phone[sent_to_phone:]:
+            tx.sendto(frame, ("127.0.0.1", 47002))
+        sent_to_phone = len(rig.to_phone)
+        is_lost = bool(rig.board.reasons & 16)
+        if first is not None and is_lost and not was_lost:
+            lost.append(round(time.time() - began_wall - first, 2))          # seconds after the first frame
+        was_lost = is_lost
+        if first is not None:
+            moving.append(abs(rig.board.out_left) > 1)
+        bot.step(model, data, 0.010)
+        tick += 1
+        worst = min(worst, margin(data))
+        fell = fell or data.body("base").xpos[2] < start_q[2] - 0.02 or bot.base_tilt_deg(data) > 12
+    gaps = sorted((b - a) * 1000 for a, b in zip(arrivals, arrivals[1:]))
+    q = lambda f: round(gaps[min(len(gaps) - 1, int(len(gaps) * f))]) if gaps else None
+    out = {"seconds_with_frames": round(arrivals[-1] - first, 1) if arrivals else 0, "frames_good": rig.board.parser.good, "frames_bad": rig.board.parser.bad,
+           "gap_ms_median": q(0.5), "gap_ms_p95": q(0.95), "gap_ms_p99": q(0.99), "gap_ms_max": q(1.0), "gaps_over_200_ms": sum(g > 200 for g in gaps),
+           "link_lost_at_s": lost, "moving_share": round(sum(moving) / max(1, len(moving)), 2), "status_and_pong_frames_sent": sent_to_phone,
+           "nearest_touch_point_mm": round(worst * 1000, 1), "fell": bool(fell), "loop_late_ticks": int(late), "ticks": tick}
+    log = os.path.join(ROOT, "logs", f"radio-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    json.dump(out, open(log, "w"), default=float)
+    print(json.dumps(out, default=float))
+    print("log:", log)
+    sys.exit(0)
 
 if FILM:
     import shutil

@@ -190,6 +190,7 @@
     <div><strong><mark>12 of 12</mark></strong><p>Points at the thing you name, seen from its own low view<small>Simulator pictures of scanned real things, both the phone's model and the laptop's. With plain shapes instead it was 5 and 6 of 12.</small></p><span class="src sim">real phone, simulated scene</span></div>
     <div><strong><mark>0 of 200</mark></strong><p>Drives off the desk, with the edge reflex<small>200 unsafe commands on a simulated desk: 174 leave the desk without the reflex, 0 with four look-down sensors. The rule is the motor board's C code; the sensors are modelled.</small></p><span class="src sim">simulated</span></div>
     <div><strong><mark>0.32 s</mark></strong><p>Wheels at rest after the command link drops<small>The motor board's control loop parses command frames, caps the speed and applies the reflex. With the simulated robot as its body, 0 of 200 unsafe commands leave the desk, and 0 of 995 corrupted frames are accepted.</small></p><span class="src sim">simulated</span></div>
+    <div><strong><mark>50 ms</mark></strong><p>Bluetooth round trip, phone to board<small>Median over three 60 s runs to a stand-in board on a laptop; 95th percentile 82 to 85 ms. Every command frame sent was accepted, and a staged 1 s silence stopped the wheels.</small></p><span class="src sim">real phone, stand-in board</span></div>
     <div><strong><mark>17 of 17</mark></strong><p>Servo messages match the published examples<small>The motor board's servo code reproduces the published reference packets byte for byte and accepts 0 of 1500 corrupted replies on an emulated bus.</small></p><span class="src sim">protocol test</span></div>
     <div><strong><mark>0.1 to 0.4 mm</mark></strong><p>Arm reach error<small>Inside the usable area.</small></p><span class="src sim">simulated</span></div>
   </div>
@@ -199,7 +200,8 @@
     <div><h3>How the numbers are made</h3>
       <p class="lede">The phone is propped in front of the laptop's screen. Tests show their own scenes full-screen, so the camera sees
         known content, and the app writes one line of data per event.</p>
-      <p class="lede">Each experiment is specified before it runs: the claim, the result that would falsify it, and the baseline. Benchmarks use public datasets; simulated results are labelled.</p></div>
+      <p class="lede">Each experiment is specified before it runs: the claim, the result that would falsify it, and the baseline. Benchmarks use public datasets; simulated results are labelled.</p>
+      <p class="lede"><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md">Register of experiments</a></p></div>
   </div>
 </div></section>
 

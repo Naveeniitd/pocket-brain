@@ -11,7 +11,7 @@ subprocess.run(["cc", "-shared", "-fPIC", "-O2", "-Wall", "-Wextra", "-Werror", 
 lib = ctypes.CDLL(lib_file)
 
 ST, SC = 0, 1
-DRIVE, SERVOS, STOP, ALIVE, STATUS = 0x01, 0x02, 0x03, 0x04, 0x81
+DRIVE, SERVOS, STOP, ALIVE, PING, STATUS, PONG = 0x01, 0x02, 0x03, 0x04, 0x05, 0x81, 0x82
 LINK_LOST = 16
 SEND = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint8), ctypes.c_int)
 RECEIVE = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint8))
@@ -132,7 +132,7 @@ class Rig:
     """A board with stub hardware: wheel commands and status frames are recorded, servos are emulated."""
 
     def __init__(self, on_wheels=None, cap_mm_s=260.0, desk_mm=20):
-        self.bus, self.wheels, self.status = EmulatedBus(), [], []
+        self.bus, self.wheels, self.status, self.pongs, self.to_phone = EmulatedBus(), [], [], [], []
         self.on_wheels = on_wheels
         self._send, self._receive = SEND(self.bus.send), RECEIVE(self.bus.receive)
         self._wheels, self._phone = WHEELS(self.got_wheels), SEND(self.got_status)
@@ -149,7 +149,11 @@ class Rig:
 
     def got_status(self, _, pointer, count):
         data = bytes(pointer[:count])
-        assert data[0] == 0xA5 and data[1] == STATUS and data[-1] == crc8(data[1:-1]), "the board sent a broken status frame"
+        self.to_phone.append(data)
+        assert data[0] == 0xA5 and data[-1] == crc8(data[1:-1]), "the board sent a broken frame"
+        if data[1] == PONG:
+            self.pongs.append(data[3:-1])
+            return
         p = data[3:-1]
         word = lambda k, signed=False: int.from_bytes(p[k:k + 2], "little", signed=signed)
         self.status.append({"reasons": p[0], "servos_missing": p[1], "left": word(2, True), "right": word(4, True),

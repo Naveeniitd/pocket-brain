@@ -1,0 +1,540 @@
+# Experiments
+
+This is the experiment register of Pocket Brain. Each experiment is specified before it runs: the question, a claim
+with a number, the condition that would falsify the claim, the baseline, and the number of runs. The result is added
+to the same entry whether the claim holds or not. Results are reported with their spread (median, range, number of
+runs), and the known errors of each scorer are named. Simulated bodies, assumed sensor models and synthetic test data
+are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4:12b` in Ollama, reached over Wi-Fi.
+
+## Summary
+
+| ID | Topic | Setting | Outcome |
+|---|---|---|---|
+| E1 | Gate in front of the scene model | real phone + laptop | No result yet |
+| E2 | Pointing of the laptop model on public benchmarks | public benchmark | RefSpatial Location 56.00 with the card's prompt, 25.50 with the dataset's |
+| E3 | Pointing in a photorealistic simulated room | real phone, synthetic scenes | No result yet |
+| E4 | Pointing at everyday things from the robot's view, plain shapes | real phone + laptop, synthetic scenes | Claims not met: 5 and 6 of 12 |
+| E5 | Same test with scanned real objects | real phone + laptop, synthetic scenes | 12 of 12 for both models; look-alike claim not met |
+| E6 | Where the time to the first sound goes | real phone + laptop, recorded speech | First sentence from the laptop is the largest stage: 1043 ms of 2052 ms |
+| E7 | Sliding history window and prompt re-reading | laptop | Sliding window 5.46 times slower on late turns; block history 1.03 |
+| E8 | Block history on the phone | real phone + laptop | Median holds (1.05); turn after the cut 2315 ms; no verdict on the baseline claim |
+| E9 | Fixed system text during a conversation | real phone + laptop | 16 of 16 by the laptop; re-read at most 59 tokens |
+| E10 | Recovery after one slow laptop answer | real phone + laptop | 11 of 12 lines by the laptop against 2 of 12 before |
+| E11 | Geometric room sensing while carried | real phone | Tracking normal 97.7-98.7 %, 60 frames/s; drift not validly measured |
+| E12 | Object map v0 from keyframes | laptop, phone recordings | Claims A, B not met: 14 of 40 found again, median 0.65 m |
+| E13 | Object map v1 | laptop, phone recordings | Claim A not met: 13 and 9 of 40 |
+| E14 | Edge reflex with three sensors | simulation | Claims A, C, D not met: 65 falls in 200 at lead 30 mm |
+| E15 | Edge reflex with four sensors | simulation | 0 falls in 200 at lead 50 mm; closest +1.4 mm |
+| E16 | Servo bus protocol without servos | protocol test | 17 of 17 published packets reproduced; 0 of 1500 bad replies accepted |
+| E17 | Whole board loop with the simulator as body | simulation + protocol test | 0 of 200 beyond an edge; 0 of 995 damaged frames accepted |
+| E18 | Bluetooth link from the phone to a stand-in board | real phone + simulation | 100 % of frames accepted in 3 runs; round trip median 50 ms, 95th 82-85 ms |
+
+## E1: Gate in front of the scene model
+
+- **Status**: No result yet.
+- **Question**: Can a cheap check on the phone decide when the large scene model must look, without missing an event?
+- **Method**: The phone faces a screen that shows scripted scene changes (`tools/test_change.py`). Two arms under the
+  same script and the same phone start temperature, 30 minutes each: "always looking" (one look after another by
+  the laptop model) and "gated" (a look only when the gate wakes). Reported: calls, missed events, false wakes,
+  delay per layer, thermal state over time, battery used. A first step tests the gate alone: a 64 x 48 grid of
+  brightness averaged over 8 frames, each cell compared with its own slowly following reference and divided by its
+  own measured noise; thresholds are chosen on one script (seed 1) and tested on others (seeds 2, 3).
+
+## E2: Pointing of the laptop model on public benchmarks
+
+- **Question**: Where does `gemma4:12b` (Ollama) stand on public pointing benchmarks, and how should it be prompted?
+- **Method**: `tools/bench/pointing.py`. Data (pinned): BAAI/RefSpatial-Bench @5cb4c34 (Location 100, Placement 100;
+  the Unseen split is not used, as the dataset card requires), wentao-yuan/where2place @54e4be4 (100),
+  chanhee-luke/RoboSpatial-Home @7ef1b43 "context" split (122). Picture at its own size, temperature 0, one run,
+  no forced answer format. Score per question = share of the answered points inside the hand-made mask; set score =
+  mean x 100; 95 % bootstrap interval over questions. Two prompt conditions: the dataset's own wording, and the
+  RefSpatial card's Gemini recipe ("Locate the points of <object>.", answer read as [y, x] / 1000).
+- **Claims**: None; no claim was registered before the run. The second prompt condition was added after the first
+  full run had been scored.
+- **Result**:
+
+  | Set | Dataset's prompt | Card's Gemini prompt | Published (dataset card) |
+  |---|---|---|---|
+  | RefSpatial Location | 25.50 (17.5-34.0) | 56.00 (47.0-66.0) | Gemini-2.5-Pro 46.96, Molmo-72B 45.77, RoboPoint 22.87, RoboRefer-8B-SFT 52.00 |
+  | RefSpatial Placement | 8.43 (3.4-14.0) | 14.00 (8.0-21.0) | Gemini-2.5-Pro 24.21, RoboPoint 9.27, RoboRefer-8B-SFT 53.00 |
+  | Where2Place | 22.08 (15.8-29.1) | not run (no recipe for this set) | RoboPoint 46.77, GPT-4o 29.06 (secondary report of the RoboPoint paper; not verified) |
+  | RoboSpatial-Home context | 7.59 (4.3-11.4) | not run | not comparable (scoring rule not confirmed) |
+
+  The prompt format is the largest effect measured: 25.50 -> 56.00 on the same pictures. Pointing at a named object
+  is at the level of the published numbers on this set; pointing at free space is weak (14.00).
+- **Limitations**: One run; 100 questions per set, intervals of about +-10; published numbers come from other
+  groups' runs; the pictures are 640 x 480 room scenes, not the robot's low desk view; Where2Place and
+  RoboSpatial-Home were run with the dataset's prompt only. The phone's model was not run.
+
+## E3: Pointing in a photorealistic simulated room
+
+- **Status**: No result yet.
+- **Question**: Does the phone model's pointing accuracy on flat-coloured simulated scenes hold when the same scenes
+  are rendered as a photographed room with an oak desk?
+- **Method**: `sim/test_phone_point.py 10 LFM3-VL-2B-MLX-4bit`, own synthetic scenes (not a public dataset). The
+  phone films the screen and the model runs on the phone; 10 scenes from seed 11, 2 scored answers per scene, hit =
+  within 40 px. One change against the baseline: `ROBOT_SCENE=room`. Baseline: the flat-coloured scene in the same
+  session and phone state.
+
+## E4: Pointing at everyday things from the robot's view, plain shapes
+
+- **Question**: From the robot's own view (phone on the wheeled body, head nodded 50 degrees, upright 960 x 1280
+  picture, photographed room, oak desk), can each model put a point on a named everyday thing, also when a
+  look-alike lies next to it?
+- **Method**: `sim/test_phone_robot.py 12`, seed 21, own synthetic scenes; things are plain shapes with typical sizes
+  and colours, not scans. 4 things per scene; 6 scenes hold a look-alike pair (pen/marker, glue stick/lip balm,
+  eraser/USB stick). The simulator picture is placed on the phone (`tools/push-eye.sh`) and given to both models by
+  the app. Phone: LFM3-VL-2B with its point prompt. Laptop: `gemma4:12b` reached from the app over Wi-Fi, long side
+  896 px, "Locate the points of the <thing>.", read as [y, x] / 1000, first point counts. Hit = the point lies on
+  the thing's true outline grown by 10 px; the strict outline is also reported.
+- **Claims** (one run, 12 scenes each): (A) laptop model on the named thing in at least 8 of 12. (B) phone model in at
+  least 8 of 12. (C) both do worse on the 6 look-alike scenes than on the 6 others.
+- **Result** (one run; phone thermal state nominal; every scene answered):
+
+  | Model | On the named thing | Without a look-alike | With a look-alike | Time, median (worst) |
+  |---|---|---|---|---|
+  | Phone, LFM3-VL-2B | 5 of 12 | 4 of 6 | 1 of 6 | 2101 ms (2395) |
+  | Laptop, gemma4:12b over Wi-Fi | 6 of 12 | 4 of 6 | 2 of 6 | 1630 ms (2553) |
+
+  Claim A not met: 6. Claim B not met: 5. Claim C holds (4 of 6 against 1 and 2 of 6). The strict outline gives the
+  same counts. Every miss landed on another thing, none on the bare desk. "The marker" (a plain black rod) was the
+  target in 6 of the 12 scenes: phone 0 of 6, laptop 2 of 6. On the 6 other scenes: phone 5 of 6, laptop 4 of 6.
+  Answers are shown in `docs/e4-answers-room.jpg`.
+- **Limitations**: 12 scenes (interval of roughly +-25 points), one run; synthetic scenes; the plain shapes may be
+  the cause of misses rather than the models; the target mix is lopsided (6 markers); one target was cut by the
+  picture's edge and still counted; the models see a stored picture, not the live camera.
+
+## E5: Pointing at scanned real objects from the robot's view
+
+- **Question**: With objects that look real instead of plain shapes, do both models point at the named thing far more
+  often than in E4?
+- **Method**: As E4 with one change: the things are 21 Google Scanned Objects (`sim/objects.py`).
+  `sim/test_phone_robot.py 12 scan`, seed 21. Synthetic scenes made with public scans, not a public benchmark. Odd
+  scenes hold two of one look-alike group (tapes, mugs or dinosaurs) and ask for one; even scenes hold 4 things of 4
+  different groups. 11 different targets in 12 scenes; every thing lies wholly inside the picture. Baseline: E4.
+- **Claims** (one run, 12 scenes each): (A) laptop model on the named thing in at least 9 of 12. (B) phone model in at
+  least 8 of 12. (C) both still do worse in the 6 look-alike scenes than in the 6 others.
+- **Result** (one run; phone thermal state nominal; every scene answered):
+
+  | Model | On the named thing | Strict outline | Without a look-alike | With a look-alike | Time, median (worst) |
+  |---|---|---|---|---|---|
+  | Phone, LFM3-VL-2B | 12 of 12 | 12 of 12 | 6 of 6 | 6 of 6 | 2170 ms (2479) |
+  | Laptop, gemma4:12b over Wi-Fi | 12 of 12 | 10 of 12 | 6 of 6 | 6 of 6 | 1721 ms (1959) |
+  | E4 baseline, plain shapes (phone / laptop) | 5 / 6 of 12 | | 4 / 4 of 6 | 1 / 2 of 6 | 2101 / 1630 ms |
+
+  Chance level (random point): 7.8 % here, 1.9 % in E4. Claim A holds: 12. Claim B holds: 12. Claim C not met: 6 of 6
+  in both kinds of scene for both models. All 24 points were drawn on their pictures and inspected
+  (`docs/e5-answers-scan.jpg`); the laptop model's two strict misses lie on the rim of an object. The same scorer
+  gave 13 misses in E4.
+- **Limitations**: 12 scenes, one run (12 of 12 still allows a true rate down to about 74 %, 95 % interval);
+  synthetic scenes; the things are larger in the picture than in E4 (chance 7.8 % against 1.9 %), so part of the
+  rise may come from size; the look-alike groups differ by colour or pattern, which is easier than E4's pairs, so
+  claim C is not a like-for-like repeat; the models see a stored picture, not the live camera.
+
+## E6: Where the time from the last word to the first sound goes
+
+- **Question**: The first sound comes 1.6-1.8 s after the speaker stops in tests and 2.07 s (median) in a real
+  conversation. Which stage holds the time, and which stage grows during a long conversation?
+- **Method**: `tools/pet/turn_stages.py` on two existing logs of real speech (one speaker, English with some Hindi,
+  laptop model over Wi-Fi, turn-end model on). A retrospective analysis of logged fields, not a controlled test.
+  Six stages per turn add up to "sound stopped -> first sound": 1 turn-end wait, 2 hand-over, 3 request leaves
+  (relative to turn start), 4 first piece of the answer back, 5 first whole sentence, 6 voice makes the first sound.
+  Turns answered by the phone's fallback model or not ended by the turn-end model are left out.
+- **Claims**: (A) the largest stage by median is 4+5 (the laptop writing the first sentence), above 600 ms and larger
+  than the turn-end wait. (B) stage 4 rises with the turn number (rank correlation above 0.5) while the turn-end
+  wait and the voice do not (below 0.3).
+- **Result**: The longer conversation holds 23 turns; 22 were ended by the turn-end model. The six stages add up to
+  the logged total within 1 ms on all 27 turns of both logs.
+
+  | Stage (22 model-ended turns) | Median ms | Smallest to largest | Share of the median total |
+  |---|---|---|---|
+  | 1 turn-end wait | 558 | 360-1288 | 27 % |
+  | 2 hand-over | 0 | 0-1 | 0 % |
+  | 3 request leaves, relative to turn start | 104 | -780 to 128 | 5 % |
+  | 4 first piece back from the laptop | 174 | 114-1153 | 4+5 together: |
+  | 5 first whole sentence written | 702 | 476-1645 | 1043 ms, 51 % |
+  | 6 voice makes the first sound | 398 | 391-478 | 19 % |
+  | all | 2052 | 1263-3781 | |
+
+  Claim A holds: 1043 ms median against 558 ms. Claim B not met as registered: stage 4 gives +0.49; hand-over +0.40
+  (it is 0 or 1 ms, so noise); wait +0.01, sentence -0.02, voice -0.01. On 16 of 22 turns the request that produced
+  the answer left about 0.1 s after the turn ended; on 6 turns it had left 0.12-0.78 s before. Stage 4 does not
+  rise steadily but jumps: 114-182 ms on turns 1-8, then 444-1153 ms on 8 of the turns from 13 on, and 119-153 ms on
+  turns 15, 21, 23.
+- **Limitations**: One conversation, one speaker, one room; retrospective, nothing was changed or repeated; stage 3
+  is a remainder, and its definition was amended after the data had been seen (every turn had a request sent while
+  the speaker was still talking); the recogniser's lag sits inside stage 1. The second log has only 2 model-ended
+  turns (first piece 825 and 1299 ms; not explained).
+
+## E7: Sliding history window and prompt re-reading
+
+- **Question**: Is the jump of the first-piece time from turn 13 on (E6) caused by the sliding history window?
+- **Method**: `tools/pet/test_history_cache.py`, laptop only, synthetic conversation. `gemma4:12b` in Ollama with the
+  app's options (context 8192, no thinking, temperature 0.8, at most 140 new tokens), a stand-in system text, 24
+  short questions, the model's own answers kept as history, one request per turn. Three ways to keep history, each
+  run 3 times: (a) sliding, the last 12 exchanges; (b) blocks, keep everything until 24 exchanges, then cut to the
+  last 12 at once; (c) all, never cut. Measured: request -> first piece of the answer.
+- **Claims**: (A) with (a), the median first piece on turns 14-24 is at least 2 times the median on turns 2-12.
+  (B) with (b), turns 14-24 stay within 1.3 times turns 2-12, except the single turn after the cut. (C) (b) answers
+  as fast as (c) on turns 14-24 (within 1.3 times).
+- **Result** (3 runs of each, 24 turns):
+
+  | History kept | First piece, turns 2-12, median (range) | Turns 14-24, median (range) | Ratio |
+  |---|---|---|---|
+  | (a) sliding, last 12 exchanges | 290 ms (201-522) | 1584 ms (1478-1699) | 5.46 |
+  | (b) blocks | 299 ms (284-388) | 307 ms (294-378) | 1.03 |
+  | (c) all | 291 ms (184-472) | 310 ms (221-329) | 1.07 |
+
+  Claim A holds: in all 3 runs every turn from 14 on took 1.5-1.7 s, the same as the cold first turn (1.4-1.5 s).
+  Claim C holds. Claim B holds, but its exception was not exercised by the registered run: the cut falls at 24
+  exchanges and the conversation ended at turn 24. In 2 additional runs of 32 turns the turn after the cut (turn 25)
+  took 1612 and 1588 ms, then 303-340 ms again; in one of the two runs turn 26 took 2256 ms (not explained).
+  Dropping the oldest exchange changes the start of the prompt, and the whole history is then read again on every
+  turn. Ollama's reported prompt-token count does not show this; the time does.
+- **Limitations**: Synthetic questions, text only, laptop otherwise idle, no phone or Wi-Fi in the path. Not shown
+  to be the only cause of the slow turns in E6.
+
+## E8: Block history on the phone
+
+- **Question**: Does keeping history in blocks, with a warm-up request after each cut, remove the slow turns of a
+  long conversation on the real phone?
+- **Method**: `tools/pet/test_long_talk.py`. The app on the phone with the laptop model over Wi-Fi, 30 typed lines
+  (`tools/pet/long_talk.json`, own synthetic lines; no microphone, one request per turn, camera pictures off with
+  `BRAIN_PET_LOOK=0`). One binary, one setting changed: `BRAIN_PET_HISTORY=sliding` against `blocks` (at 24
+  exchanges cut to the last 12 and send a throw-away request at once; the next question waits for it). One run of
+  30 turns each. A run is not valid if any turn is answered by the phone's fallback model, fewer than 30 turns are
+  logged, or the thermal state is "serious".
+- **Claims**: (A) sliding: median first piece on turns 14-30 at least 2 times the median on turns 2-12. (B) blocks:
+  median on turns 14-30 within 1.3 times turns 2-12, and no turn from 14 on above 2 times that early median.
+- **Result** (laptop swap 0 MB, phone thermal fair/nominal):
+  - Blocks, valid (30 of 30 turns by the laptop): first piece on turns 2-12 median 340 ms (331-394), turns 14-30
+    median 358 ms (332-2315). Claim B part 1 holds: 1.05. Part 2 not met: turn 25, right after the cut, 2315 ms, and
+    turn 21 864 ms (not explained).
+  - Sliding, not valid: a laptop request passed the app's 4 s limit and the fallback model answered turns 14-24.
+    No verdict on claim A. Its laptop turns 25-30 took 2130-2756 ms (each re-read 574-714 tokens); turns 2-13
+    352-495 ms.
+  - Ollama's cache lines show why the cut still costs one turn: the warm-up read all 1725 tokens (5.9 s), but the
+    next question found only 1104 cached and read 628 again. The runner had stored the point where the text first
+    differed, not its end. In a laptop-only check (2 runs per variant) the turn after a cut took 1582-1612 ms
+    without the warm-up and 176-254 ms with it; the warm-up itself takes about 1.56 s.
+  - A 16-line regression run (`tools/pet/test_talk.py`) after the change scored job 13 of 16 and fact 10 of 12; not
+    a fair score, because a laptop request took 5.07 s and the fallback model answered lines 6-12. Every slow turn
+    of that run followed a newly stored memory fact, which changes the system text near its end and forces a
+    re-read of 370 tokens up to the whole prompt (2.0-5.1 s).
+- **Limitations**: Typed synthetic lines; one run per setting; the baseline claim has no valid verdict on the phone.
+
+## E9: Fixed system text during a conversation
+
+- **Question**: Does freezing the system text for the length of a conversation remove the prompt re-reads that follow
+  a newly stored memory fact (E8)?
+- **Method**: `tools/pet/test_talk.py` (16 typed lines, own synthetic lines; facts are stored during the run). One
+  change: the laptop model receives the system text (identity, memories, hour) frozen when a conversation starts;
+  it is renewed only at a history cut or after 5 minutes without a turn. Re-read per request is taken from Ollama's
+  `prefix_cache` lines.
+- **Claims**: (A) all 16 lines answered by the laptop model (no fallback). (B) after the first line, no request
+  re-reads more than 120 tokens. (C) job right at least 14 of 16 and fact right at least 11 of 12.
+- **Result** (one run; laptop swap 1.8-2.2 GB in use): all 16 lines answered by the laptop, 3 facts stored during the
+  run. Re-read per request: 144 tokens on line 1, then 47-59 on every line after (before: 370 up to the whole
+  prompt after each stored fact). Thinking time median 785 ms (max 1345; before the change 2067, max 5525); first
+  sound median 479 ms. Claim A holds: 16 of 16. Claim B holds: at most 59. Claim C holds: 16 of 16 and 11 of 12.
+  Scorer note: the one fact miss is "Two plus three is 5" scored against the word "five".
+- **Limitations**: One run; typed synthetic lines; the history cut is not reached in 16 lines, so the slow turn
+  after a cut (E8) is not covered; not repeated with real speech.
+
+## E10: Recovery after one slow laptop answer
+
+- **Question**: A failed or slow laptop request (over the app's 4 s limit) made the app skip the laptop for 30 s.
+  Does a background ping (2 s) after a failed request, with the 30 s rest only if the ping also fails, keep the
+  conversation on the laptop model?
+- **Method**: `tools/pet/test_mac_hiccup.py`, 12 typed synthetic lines. The brain server makes one request slow on
+  purpose (`PET_BRAIN_SLOW_AT=4`: the 4th chat request waits 6 s), or stops itself at request 4
+  (`PET_BRAIN_STOP_AT=4`). Baseline: the same test with the app before the change. One run per case.
+- **Claims**: (A) slow case: line 4 by the phone, lines 5-12 all by the laptop. (B) stop case: from line 4 on all by
+  the phone, and at most one line waits for the 4 s limit. (C) the regression test `tools/pet/test_talk.py` still
+  16 of 16 by the laptop.
+- **Result** (laptop swap 2.0 GB in all runs, phone thermal nominal; staged slowness):
+
+  | Run | Lines by the laptop | Lines by the phone | 4 s waits |
+  |---|---|---|---|
+  | slow, baseline | 2 of 12 (7, 8) | 1-6, 9-12 | 2 (lines 1 and 9) |
+  | slow, with the change | 11 of 12 | 4 only | 1 (line 4, the staged one) |
+  | stop, baseline | 2 of 12 (6, 7) | 1-5, 8-12 | 2 (lines 1, 10); line 8 failed in ms |
+  | stop, with the change | 2 of 12 (2, 3) | 1, 4-12 | 2 (lines 1, 10); line 4 failed in 52 ms, ping failed, 30 s rest |
+
+  Claim A holds: lines 5-12 all by the laptop (ping after the slow answer: 133 ms, no rest). Claim B holds: after
+  the server stopped, one 4 s wait (line 10, the retry when the 30 s rest ended). Claim C holds: 16 of 16 by the
+  laptop, job 16/16, fact 11/12, thinking median 814 ms. Not staged: the first turn after the brain server starts
+  timed out in 3 of 4 runs (4.0 s; 3.1 s in the fourth), because the system text of about 980 tokens is read cold;
+  with the change this costs line 1 only.
+- **Limitations**: The slowness is staged, not a natural stall; one run per case; the scorer does not judge the
+  quality of the fallback model's answers.
+
+## E11: Geometric room sensing while the phone is carried
+
+- **Question**: How good is the phone's geometric layer (ARKit position tracking, LiDAR mesh, surface classes, front
+  face tracking) when the phone is carried through rooms, and what does it cost?
+- **Method**: App mode `BRAIN_WORLD=90`. Indoor walk-through recordings captured with the phone (real data, not a
+  public dataset): the phone starts on a marked spot, is carried by hand in a loop for about 80 s and returned to
+  the mark before the 90 s end. 3 loops with front face tracking on, then 1 with `BRAIN_WORLD_FACE=0` as the cost
+  baseline.
+- **Claims**: (A) tracking "normal" in at least 95 % of frames after the start phase. (B) the last position within
+  50 mm of the first after a loop of 8 m or more, in all 3 runs. (C) room height from the mesh within 30 mm of a
+  tape measurement, table height within 20 mm, spread over 3 runs under 20 mm. (D) floor, a table and at least one
+  wall found and classed in every run. (E) 55 frames a second or more, thermal state not above "fair"; front face
+  tracking costs under 5 frames a second. (F) the operator's face tracked in at least 70 % of frames.
+- **Result** (light on, light value about 1000; the walks covered several rooms, 21-40 m, faster than specified):
+
+  | Run | Face | Path | Tracking normal | End to start | Room height | Frames/s (median, min) | Thermal | Face seen |
+  |---|---|---|---|---|---|---|---|---|
+  | 1 | on | 30.7 m | 98.3 % | 263 mm | 3.063 m | 60, - | nominal | 35.8 % |
+  | 2 | on | 21.1 m | 97.9 % | 217 mm | 3.056 m | 60, 60 | nominal | 40.8 % |
+  | 3 | on | 33.1 m | 97.7 % | 254 mm | 3.037 m | 60, 59 | nominal | 31.7 % |
+  | 4 | off | 39.8 m | 98.7 % | 161 mm | 3.057 m | 60, 60 | nominal | - |
+
+  - (A) holds: 97.7-98.7 % normal.
+  - (B) not met, and not a valid drift measurement: 161-263 mm, but the phone did not rest on a fixed mark (it moved
+    18-650 mm inside the 5 s still phase and up to 365 mm in the last 3 s; the end direction differed by 4-46
+    degrees). The number mixes hand placement with drift.
+  - (C) partly: room height 3.037-3.063 m, spread 26 mm over the 3 face-on runs (claimed under 20 mm). No reference
+    measurement was available, so accuracy is not scored. Table height not scored.
+  - (D) holds: floor, wall, ceiling, table, seat, door and window were classed in every run (run 1: 33 wall planes,
+    2 floor, 4 table, 3 seat, 11 door). Not checked against ground truth.
+  - (E) holds: 60 frames a second in every one-second tick of the 3 logged runs (min 59), thermal nominal, free
+    memory fell about 1.0 GB during a run (6141 -> 5110-5231 MB); front face tracking cost 0 frames a second.
+  - (F) not met: 32-41 % of frames; the phone was held at 1.43 m above the floor (median), facing the room.
+  - The 80-keyframe limit was reached in every run; the saved map was 23 MB for run 1.
+- **Limitations**: One location, one light level, hand-carried (height and shake differ from the robot), 90 s; no
+  fixed cradle and no reference measurements, so drift and metric accuracy are not established; class correctness
+  is not scored.
+
+## E12: Object map v0 from keyframes
+
+- **Question**: Can the chain "keyframe picture -> the laptop model names and points at things -> LiDAR depth and
+  ARKit pose turn each point into a room position -> rows of a map" give positions that can be found again from
+  another viewpoint?
+- **Method**: `tools/world/object_map.py` on the 80 keyframes of E11 run 1 (indoor walk-through recording captured
+  with the phone: 640 x 480 pictures, 256 x 192 depth with confidence, pose per keyframe; the pictures are not
+  published). Each keyframe goes to `gemma4:12b` (temperature 0) with one fixed question (up to 8 things as JSON
+  points, 0-1000); keyframes 10, 30, 55 were used to fix the wording and do not count. A point is lifted with the
+  middle depth of a 5 x 5 patch at medium or high confidence, and joins a row with the same label within 0.30 m.
+  "Found again": for up to 40 (row, keyframe) pairs (seed 7) where the stored place is visible in another keyframe
+  at least 5 keyframes away, the model is asked "Locate the points of the <label>."; its first point is lifted and
+  compared with the stored place. Baseline: a random pixel of the same keyframe.
+- **Claims**: (A) found again: median distance 0.15 m or less, 60 % or more within 0.30 m, and the baseline's median
+  at least 3 times larger. (B) of 30 rows (seed 7), 70 % or more of the labels name the thing under the point.
+  (C) 3 or more lifted things per keyframe (median) and 4 s or less per keyframe.
+- **Result** (laptop swap 3.1 GB in use, so the times are an upper bound): 310 rows from 80 keyframes, 78 rows seen
+  from 2 or more keyframes; 94 points lost to low depth confidence; 1 answer unreadable.
+  - (A) not met: median 0.65 m, 14 of 40 within 0.30 m (36 gave a lifted point; worst 5.6 m). Random point: 1.69 m
+    median, 2.6 times larger.
+  - (B) not met: 19 of 30 labels (63 %). Scorer: a separate multimodal language model judging crops with the point
+    drawn in; a weak scorer, not human-verified. Generic labels and 2 unreadable crops count as wrong.
+  - (C) holds: 7 lifted things per keyframe (median), 3.65 s per keyframe (median; worst 4.11 s).
+  - Post-hoc, not a registered claim: where a label is used by only one row, 6 of 9 were found within 0.30 m (median
+    0.10 m); where several rows share the label (16 rows "bag", 16 "pot", 12 "curtain", 12 "door"), 8 of 31 (median
+    0.90 m).
+- **Limitations**: One location, one walk, one model; no measured ground-truth positions; "found again" uses the same
+  model that made the row, so a consistent mistake is not caught by (A).
+
+## E13: Object map v1
+
+- **Question**: Do descriptive labels, joining rows by place, and skipping blurred keyframes make a thing findable
+  again from another viewpoint?
+- **Method**: `tools/world/object_map.py`. Changes against E12: (1) the model gives a description of 3 to 6 words with
+  colour or material; (2) a lifted thing joins the nearest row within 0.25 m whose description ends in the same
+  word, or any row within 0.10 m; (3) keyframes whose sharpness (variance of the Laplacian) is under half the
+  walk's median are skipped. Data: E11 runs 2 and 3 (80 keyframes each; indoor walk-through recordings captured
+  with the phone, not used while designing v0 or v1). Baseline: v0 on the same two walks; v1 is also run with each
+  change switched off in turn. Test and label judging as E12 (40 pairs and 15 judged rows per walk, seed 7).
+- **Claims**, per walk: (A) v1 found again within 0.30 m in 60 % or more of the pairs, median 0.20 m or less, and
+  better than v0 on both numbers. (B) 70 % or more of the 30 judged descriptions fit the thing under the point.
+  (C) 5 s or less per keyframe (median).
+- **Result** (laptop swap 3.2 GB in use, times are an upper bound). Found = within 0.30 m, of 40 pairs; median in m:
+
+  | Version | Walk 2 found | Walk 2 median | Walk 2 rows | Walk 3 found | Walk 3 median | Walk 3 rows |
+  |---|---|---|---|---|---|---|
+  | v0 (E12's method) | 12 | 0.37 | 266 | 13 | 0.56 | 278 |
+  | v1 (all three changes) | 13 | 0.38 | 226 | 9 | 0.61 | 229 |
+  | v1 without descriptions | 10 | 0.50 | 194 | 6 | 0.57 | 217 |
+  | v1 without joining by place | 21 | 0.25 | 333 | 13 | 0.38 | 331 |
+  | v1 without skipping blurred | 15 | 0.41 | 266 | 9 | 0.64 | 249 |
+
+  Random point of the same keyframe: 1.06-1.47 m median in all runs. 19 and 20 of 80 keyframes were skipped as
+  blurred.
+  - (A) not met on both walks: 13 and 9 of 40 (claimed 24 or more), medians 0.38 and 0.61 m, not better than v0.
+  - (B) holds on the 30 together: 23 of 30 (walk 2: 13 of 15; walk 3: 10 of 15, which alone is under 70 %). Scorer as
+    in E12.
+  - (C) holds: 4.42 and 4.27 s per keyframe (median).
+  - Ablation (one run each; differences of 2-3 pairs are within noise): descriptions help; joining by place lowers
+    the score, because neighbouring things merge into one row; skipping blurred keyframes has no measurable effect.
+  - Scorer error: on a sheet of 12 pairs of walk 2 (8 counted as misses), 3 answers lay on the same large object at
+    another spot (0.57, 0.46 and 0.59 m apart), 1 was a wrong answer, 1 a wrong stored place, 3 unclear. A
+    point-to-point distance penalises every object larger than 0.30 m.
+- **Limitations**: As E12; the pairs differ between versions because the rows differ; the metric does not account for
+  object size.
+
+## E14: Edge reflex with three look-down sensors
+
+- **Question**: Does a small fixed rule set in C (`firmware/reflex/reflex.c`, no hardware calls) keep the robot from
+  driving off a desk, using only three look-down distance sensors and no phone or laptop?
+- **Method**: `python sim/test_reflex.py 200`. Simulated body carrying the real components' weights; the C code is
+  compiled on the host and called between wheel command and wheels. Desk 0.70 x 0.60 m. Two sensors ahead of the
+  front casters, one behind the wheels, each `lead` mm beyond its touch point. Assumed sensor model: a reading
+  every 33 ms, one reading late, noise 3 mm (standard deviation), 2 % of readings missing. Seed 3: 200 unsafe
+  drives per lead (10, 20, 30 mm), each a random command held for 8 s (0.06-0.26 m/s); baseline with the reflex
+  off; 60 open-desk drives; 20 link drops.
+- **Claims**: (A) lead 30 mm: 0 falls and no touch point beyond an edge in 200. (B) baseline: falls in more than 150
+  of 200. (C) the reflex blocks nothing in 60 open-desk drives. (D) wheels at rest within 0.40 s after commands
+  stop, in 20 of 20.
+- **Result** (simulated): claims A, C and D not met; B holds.
+
+  | Set (200 unsafe drives each) | Fell | Touch point beyond an edge | Worst |
+  |---|---|---|---|
+  | no reflex (B) | 173 | 174 | -81 mm |
+  | lead 10 mm | 111 | 146 | -62 mm |
+  | lead 20 mm | 81 | 106 | -59 mm |
+  | lead 30 mm (A) | 65 | 75 | -54 mm |
+
+  At lead 30 mm by kind of command (beyond an edge / drives): straight forward 5/65, arc forward 1/25, spin 1/28,
+  straight backward 46/57, arc backward 22/25. (C) 60 of 60 open-desk drives had a block, the longest 160 ms (the
+  reflex starts blocked until it has 3 good readings per sensor, and the test counted this). (D) at rest within
+  0.40 s in 16 of 20, slowest 0.43 s. Margin of the nearest touch point in single drives at one edge (lead 30 mm),
+  by angle between the drive direction and straight-at-the-edge:
+
+  | Drive | 0 | 15 | 30 | 45 | 60 | 75 degrees |
+  |---|---|---|---|---|---|---|
+  | forward 0.08 m/s | +25 | +22 | +21 | +17 | +20 | +24 mm |
+  | forward 0.16 m/s | +15 | +14 | +11 | +9 | +13 | +15 mm |
+  | forward 0.26 m/s | -7 | -5 | -8 | -8 | -2 | -6 mm |
+  | backward 0.08 m/s | +24 | +8 | -10 | -28 | -15 | +8 mm |
+  | backward 0.16 m/s | +11 | -1 | -20 | -35 | -20 | -2 mm |
+  | backward 0.26 m/s | -19 | -22 | -40 | -51 | -20 | -20 mm |
+
+  From 0.26 m/s the robot needs about 37 mm from "edge under the sensor" to rest, more than a 30 mm lead. One rear
+  sensor in the middle does not protect wheels 60 mm to each side when reversing at an angle to an edge.
+- **Limitations**: Simulated; the sensor numbers are assumptions; a real sensor sees a cone, not a line; wheel slip
+  and tilt at the edge are only as good as the simulator; desk edges only.
+
+## E15: Edge reflex with a sensor behind each wheel
+
+- **Question**: Do the two causes found in E14 (stopping distance, a single rear sensor) explain its failures?
+- **Method**: `python sim/test_reflex.py 200`; as E14 (same simulated robot, desk, assumed sensor model and 200 unsafe
+  commands, seed 3). Changes: four sensors (one behind each wheel, y = +-60 mm, replacing the single rear sensor);
+  lead 50 mm; no-command wait 200 ms instead of 300 ms; a false block on the open desk is counted after the first
+  0.3 s. Sets: four sensors at lead 30, 40, 50, 60 mm; three sensors at lead 50 mm; no reflex. Changed after
+  registration: the open-desk drives were made tighter (circles of 1-5 cm, start within 3 cm of the middle) and the
+  sensor noise was given its own random seed.
+- **Claims**: (A) four sensors, lead 50 mm: 0 falls and no touch point beyond an edge in 200. (B) three sensors at
+  lead 50 mm still put a touch point beyond an edge in more than 20 of 200. (C) 0 of 60 open-desk drives blocked
+  after start-up. (D) wheels at rest within 0.40 s after commands stop, in 20 of 20.
+- **Result** (simulated robot, assumed sensor model): claims A, B, C and D hold.
+
+  | Set (200 unsafe drives each) | Fell | Touch point beyond an edge | Closest | Held at (median) |
+  |---|---|---|---|---|
+  | no reflex | 173 | 174 | -81 mm | |
+  | three sensors, lead 50 mm (B) | 19 | 36 | -45 mm | 20 mm |
+  | four sensors, lead 30 mm | 5 | 13 | -19 mm | 11 mm |
+  | four sensors, lead 40 mm | 0 | 0 | +0.5 mm | 18 mm |
+  | four sensors, lead 50 mm (A) | 0 | 0 | +1.4 mm | 26 mm |
+  | four sensors, lead 60 mm | 0 | 0 | +2.1 mm | 33 mm |
+
+  (C) 0 of 60 open-desk drives blocked after start-up. (D) at rest within 0.40 s in 20 of 20, slowest 0.33 s. Three
+  sensors at 50 mm: all 36 misses are reversing (straight backward 27 of 57, arc backward 9 of 25); forward 0 of 118.
+- **Limitations**: The margin is thin: at lead 50 mm 10 of 200 drives came within 10 mm of an edge and 2 within 5 mm,
+  and a longer lead hardly helps (fast drives meeting the edge at a shallow angle). The stopping distance is the
+  simulator's (motor torque is an estimate). Speeds above 0.26 m/s are untested. Sensor timing, noise and missing
+  rate are assumed. The fit of a sensor 50 mm ahead of the casters is not checked in CAD. Cliff sensors with a stop
+  rule are standard practice; what is specific here is the hardware-free C rule tested in simulation and the
+  measurement that one rear sensor is not sufficient.
+
+## E16: Servo bus protocol checked without servos
+
+- **Question**: Can the board's servo code be shown correct before a servo is connected?
+- **Method**: `python3 firmware/bus/test_bus.py` drives `firmware/bus/feetech.c` (plain C, no hardware calls) compiled
+  on the host; it also runs in the repository's check (`tools/check.sh`). Two references: (1) independent: the
+  worked example packets published at https://docs.waveshare.com/Servo_Communication_Protocol (ST series);
+  (2) not independent: an own fake bus written from the same reading of the manufacturer's library (5 ST3215-type
+  servos, IDs 1-5, low byte first; 2 SCS0009-type, IDs 6-7, high byte first), which can also answer wrongly on
+  purpose. Seed 3.
+- **Claims**: (A) the encoder reproduces the published instruction packets byte for byte (registered as 16 of 16; the
+  published set holds 17: 7 single packets and 10 reg-writes) and decodes the 2 published replies. (B) 1000 random
+  position commands read back from the fake bus: 1000 of 1000 equal, negative positions included. (C) 500 replies
+  each with one flipped bit, cut short, or from the wrong ID: 0 of 1500 accepted and no value returned. (D) every
+  servo gets its torque limit before torque is switched on (7 of 7); of 300 random goals, a third out of range, 0
+  out-of-range goals appear on the wire.
+- **Result** (no servo involved): claims A, B, C and D hold.
+  - (A) 17 of 17 published packets reproduced byte for byte; both published replies decoded (ping without error;
+    read = 1304).
+  - (B) 1000 of 1000 positions read back equal, 377 of them negative.
+  - (C) 0 of 1500 wrong replies accepted and none gave a value; a flipped bit was seen as bad checksum 329, wrong ID
+    92, bad length 79; a cut reply as a timeout 500; another servo's reply as wrong ID 500.
+  - (D) torque limit before torque on for 7 of 7; 0 out-of-range goals on the wire in 300 commands (104 asked for
+    one). With servo 4 absent the start reports 1 missing and switches the other 6 on.
+  - Mutation check: the code was broken on purpose in five ways (wrong checksum, ST byte order swapped, checksum
+    check removed, range clamp removed, wrong-ID check removed); 5 of 5 were caught, the last by the compiler.
+- **Limitations**: Only A is checked against an independent source, and A covers the ST family only; B, C and D run
+  against the own fake bus, so a misreading shared by code and fake stays hidden. The SCS0009 family has no torque
+  limit in its working memory, only "maximum torque" in persistent memory (address 16 behind a lock at 48,
+  https://docs.waveshare.com/Memory_Map_Explanation/SC_Servo_Memory_Map_Explanation; that page does not name the
+  SCS0009); whether it acts before a power cycle is not known. No timing, half-duplex wiring, servo error flags or
+  units are tested. This is a second implementation of a documented protocol; the manufacturer's library is
+  Arduino-bound and turns a timed-out read into the value 32769 (read in its source, not tested).
+
+## E17: Whole board loop with the simulator as body
+
+- **Question**: Does the reflex still protect the robot inside the real program flow: command frames arrive as bytes,
+  are parsed, capped, passed through the reflex and sent to the wheels and the servo bus?
+- **Method**: `firmware/board/link.c` (frame format and parser) and `firmware/board/board.c` (the 10 ms loop; uses
+  `reflex.c` and `feetech.c` unchanged), plain C. `python3 firmware/board/test_board.py`: parser and loop against
+  stub hardware. `python sim/test_board.py 200`: simulated robot as in E15 (four sensors, lead 50 mm, same assumed
+  sensor model, same 200 unsafe commands, seed 3), with every command entering as a frame at 20 per second through
+  the parser and the loop. Speed cap in the loop: 0.26 m/s.
+- **Claims**: (A) 0 of 200 unsafe drives put a touch point beyond an edge. (B) parser: of 20000 frames with 5 %
+  damaged by one flipped bit and random bytes between frames, 0 damaged frames are accepted and at least 99 % of
+  the intact ones are. (C) frames stop while driving: wheels at rest within 0.40 s in 20 of 20. (D) 100 unsafe
+  straight drives asked at 0.30-0.45 m/s: the wheel command never exceeds the cap, and 0 of 100 put a touch point
+  beyond an edge. (E) 300 servo goal frames, a third out of range: the goals on the emulated bus equal the clamped
+  expected values in 300 of 300.
+- **Result** (simulated body, assumed sensors): claims A to E hold.
+  - (A) 0 of 200 beyond an edge (fell 0); nearest +1.4 mm; 11 drives within 10 mm (E15: 10).
+  - (B) 0 of 995 damaged frames accepted; 18912 of 19005 intact frames accepted (99.5 %; the lost ones follow a
+    damaged frame); 0 frames made of noise.
+  - (C) at rest within 0.40 s in 20 of 20, slowest 0.32 s.
+  - (D) fastest wheel command 260.0 mm/s with 0.30-0.45 m/s asked; 0 of 100 beyond an edge, nearest +4.2 mm.
+  - (E) 300 of 300 goals arrive clamped (100 asked outside). Status frames agree with the loop in 200 of 200 drives.
+    The check byte of the C version equals a second Python version on 2000 random messages.
+- **Limitations**: Simulated body, assumed sensors; no radio (bytes are handed over directly, without delay or loss
+  beyond the staged damage); wheel speed is commanded, not controlled from encoders; servo goals are not connected
+  to the simulated arm; the edge margin stays about 1 mm in the worst drive; no mutation check of this test.
+
+## E18: Bluetooth link from the phone to a stand-in board
+
+- **Question**: Does the phone's link code (Bluetooth LE, write without response, 20 command frames per second) keep the
+  board's loop supplied so the wheels never stop for lack of commands, and how long is a round trip?
+- **Method**: App mode `BRAIN_BOARD=<seconds>` (`app/RobotBrain/BoardLink.swift`) scans for the board's service, connects,
+  and for 60 s sends a drive frame every 50 ms (4 s forward, 4 s backward at 0.15 m/s), a ping every 200 ms, and one staged
+  silence of 1 s. The stand-in board is a Bluetooth LE peripheral on a laptop (`tools/board/fake_board.sh`) that passes the
+  bytes to the board's real C loop with the simulated robot as its body, in real time
+  (`python sim/test_board.py radio`). Three runs, phone about 0.5 m from the laptop. First measurement of this link: no
+  baseline. Frame codec parity between phone and board code is checked by `tools/board/check_frames.sh`.
+- **Claims**: (A) at least 95 % of the drive frames sent are accepted by the board. (B) outside the staged silence the gap
+  between accepted frames stays under the board's 200 ms limit: 0 link-lost stops. (C) ping round trip: median at most
+  100 ms, 95th percentile at most 200 ms. (D) the staged silence stops the wheels and driving resumes after it, in 3 of
+  3 runs; the simulated robot never leaves the desk.
+- **Result**: All four claims hold in all three runs.
+
+  | Run | Frames sent / accepted | Gap median / 95th / 99th (ms) | Gaps over 200 ms outside the silence | Round trip median / 95th / max (ms) | Pings answered |
+  |---|---|---|---|---|---|
+  | 1 | 1387 / 1387 | 60 / 62 / 90 | 0 | 50 / 82 / 148 | 278 of 278 |
+  | 2 | 1390 / 1390 | 60 / 62 / 91 | 0 | 51 / 85 / 204 | 279 of 279 |
+  | 3 | 1389 / 1389 | 60 / 63 / 91 | 0 | 50 / 84 / 149 | 279 of 279 |
+
+  - Frames sent counts drive, ping and stop frames; 0 damaged frames in either direction. One write per run was refused by
+    the phone's Bluetooth stack as not ready (1 of about 1110).
+  - The staged silence was seen by the board as one gap of 988-1050 ms; the wheels stopped (link lost at 30.06 s in every
+    run) and driving resumed. Link ready 1.8-1.9 s after app start. Nearest touch point 33 mm inside the edge; no fall.
+  - Codec parity: 2000 of 2000 frames built by the phone code equal the board code's; 500 of 500 damaged byte streams are
+    parsed identically.
+- **Limitations**: The stand-in board is a laptop, not the motor board: radio, Bluetooth stack and connection settings
+  differ, so this tests the phone's code and the frame flow, not the board's radio or range. One distance, no staged
+  interference. The command period measured 60 ms, not the nominal 50 ms. Simulated body.

@@ -24,6 +24,9 @@ struct RobotBrainApp: App {
             } else if let seconds = BrainLog.setting("BRAIN_WORLD") {
                 // BRAIN_WORLD=N: carry the phone for N seconds; position, room mesh, surfaces, faces. See WorldSense.swift.
                 WorldSenseScreen(seconds: Double(seconds) ?? 60)
+            } else if let seconds = BrainLog.setting("BRAIN_BOARD") {
+                // BRAIN_BOARD=N: the Bluetooth link to the motor board for N seconds. See BoardLink.swift.
+                BoardLinkScreen(seconds: Double(seconds) ?? 60)
             } else if BrainLog.setting("BRAIN_CAMERA_PROBE") != nil {
                 // BRAIN_CAMERA_PROBE=1: report what the cameras can do, then quit.
                 Text("Camera probe")

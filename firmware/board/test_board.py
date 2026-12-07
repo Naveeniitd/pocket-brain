@@ -11,7 +11,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from boardlib import ALIVE, DRIVE, FAMILIES, LINK_LOST, RANGES, Parser, Rig, crc8, drive_frame, frame, lib, servo_frame
+from boardlib import ALIVE, DRIVE, PING, FAMILIES, LINK_LOST, RANGES, Parser, Rig, crc8, drive_frame, frame, lib, servo_frame
 
 failed = []
 
@@ -123,6 +123,10 @@ rig.tick(now)
 s = rig.status[-1] if rig.status else {}
 ok = bool(s) and s["sensors"] == [20, 60, 20, 20] and s["reasons"] == 2 and (s["left"], s["right"]) == (0, 0) and s["good"] == 1
 claim("status", ok, f"status frame after an edge under the front-right sensor: {s}")
+
+rig = Rig()
+rig.feed(frame(PING, b"\x34\x12abc"), 5)
+claim("ping", rig.pongs == [b"\x34\x12abc"], f"a ping comes straight back with its payload: {rig.pongs}")
 
 print("FAILED: " + ", ".join(failed) if failed else "all checks hold")
 sys.exit(1 if failed else 0)
