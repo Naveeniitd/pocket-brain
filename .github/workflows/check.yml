@@ -11,9 +11,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Reflex rules (C code of the motor board, compiled with warnings as errors)
-        run: python3 firmware/reflex/test_rules.py
-      - name: Servo bus code (published example packets and a fake bus)
-        run: python3 firmware/bus/test_bus.py
-      - name: Command link and control loop
-        run: python3 firmware/board/test_board.py
+      - name: Hardware-free tests (reflex rules, servo bus, board loop; list in tools/check.sh)
+        run: tools/check.sh

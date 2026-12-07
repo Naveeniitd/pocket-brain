@@ -158,18 +158,10 @@ in Xcode, then:
 tools/pet/run_mac_brain.sh
 ```
 
-Firmware tests need only Python and a C compiler:
+Firmware tests need only Python and a C compiler. One command runs all of them (the same command runs on every push):
 
 ```bash
-python3 firmware/reflex/test_rules.py
-```
-
-```bash
-python3 firmware/bus/test_bus.py
-```
-
-```bash
-python3 firmware/board/test_board.py
+tools/check.sh
 ```
 
 Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
