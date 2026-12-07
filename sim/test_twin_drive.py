@@ -27,14 +27,18 @@ bot.set_parts("prototype")
 CLEAR = 0.20                     # m to the nearest occupied cell, for starts and goals
 
 
-def scene(room_dir, blocks=(), look="room.obj", cutaway=None):
+def scene(room_dir, blocks=(), look="room.obj", cutaway=None, extra="", **build):
     """The robot (robot_v3) standing in the room copy, with loose things `blocks` (see robot_v3._blocks_xml).
     `look`: the mesh file drawn for the room (collisions always come from room.xml's boxes).
     `cutaway`: a second look mesh; then the full room is drawn in geom group 4 and the cutaway in group 5, so each camera
-    can pick one (MjvOption.geomgroup)."""
+    can pick one (MjvOption.geomgroup). `extra`: more XML put into the world (e.g. a door sill); `build`: passed to
+    robot_v3.build (arm, nod, payload, ...)."""
     room = (room_dir / "room.xml").read_text()
     body = room[room.index("<body name=\"room\">"): room.index("</worldbody>")]
     mesh = f'<mesh name="room" file="{(room_dir / look).resolve()}"/>'
+    if 'name="room_tex"' in room:                                 # coloured room (room-texture.png from room_to_mujoco.py)
+        mesh += (f'<texture name="room_tex" type="2d" file="{(room_dir / "room-texture.png").resolve()}"/>'
+                 '<material name="room_mat" texture="room_tex" specular="0" shininess="0"/>')
     if cutaway:
         mesh += f'<mesh name="room_cut" file="{(room_dir / cutaway).resolve()}"/>'
         look_geom = body[body.index('<geom name="room_look"'):].split("/>", 1)[0] + "/>"
@@ -45,10 +49,18 @@ def scene(room_dir, blocks=(), look="room.obj", cutaway=None):
     def patched(blocks=(), payload=0.0):
         text = orig(blocks, payload)
         text = text.replace("</asset>", mesh + "</asset>", 1)
-        return text.replace("<worldbody>", "<worldbody>\n" + body, 1)
+        # the room brings its own floor plane (room_floor): the robot scene's plane must not collide too, or every wheel and
+        # caster gets two contacts at the same spot
+        desk = '<geom name="desk" type="plane" size="2 2 0.05" material="desk" contype="1" conaffinity="1"'
+        assert desk in text, "robot_v3 floor geom changed: update test_twin_drive.scene"
+        if 'name="room_tex"' in room:                             # the scan's own floor is drawn: the plane is not shown either
+            text = text.replace(desk, '<geom name="desk" type="plane" size="2 2 0.05" rgba="0 0 0 0" contype="0" conaffinity="0"', 1)
+        else:
+            text = text.replace(desk, '<geom name="desk" type="plane" size="2 2 0.05" material="desk" contype="0" conaffinity="0"', 1)
+        return text.replace("<worldbody>", "<worldbody>\n" + body + extra, 1)
     bot.xml = patched
     try:
-        return bot.build(blocks)
+        return bot.build(blocks, **build)
     finally:
         bot.xml = orig
 

@@ -4,7 +4,8 @@
 
 Input (written by app/RobotBrain/WorldSense.swift): mesh-vertices.bin (float32 x y z, ARKit world frame: metres, y up,
 gravity aligned), mesh-faces.bin (uint32 a b c), mesh-face-classes.bin (uint8 per triangle: 0 none, 1 wall, 2 floor,
-3 ceiling, 4 table, 5 seat, 6 window, 7 door).
+3 ceiling, 4 table, 5 seat, 6 window, 7 door). Optional: mesh-face-colours.bin (uint8 r g b per triangle, from
+tools/world/depth_to_mesh.py); then room.obj carries texture coordinates and room-texture.png holds the colours.
 
 Output in the out folder:
   room.obj        the whole mesh, MuJoCo frame (z up, floor at z = 0), for looks only (MuJoCo would collide with its hull)
@@ -122,11 +123,32 @@ def convert(scan, out, voxel=0.05):
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
+    colour_file = Path(scan) / "mesh-face-colours.bin"
+    fcol = np.fromfile(colour_file, dtype=np.uint8).reshape(-1, 3)[keep] if colour_file.exists() else None
+    if fcol is not None and len(fcol) != len(fk):
+        raise SystemExit(f"{colour_file.name} has {len(fcol)} colours for {len(fk)} kept triangles")
     with open(out / "room.obj", "w") as fh:
         fh.write("# room mesh from a phone scan, MuJoCo frame (z up, floor at 0)\n")
         fh.write("".join(f"v {x:.4f} {y:.4f} {z:.4f}\n" for x, y, z in v))
-        fh.write("".join(f"f {a + 1} {b + 1} {d + 1}\n" for a, b, d in fk))
-    geoms = [f'      <geom name="room_look" type="mesh" mesh="room" contype="0" conaffinity="0" group="1" rgba="0.82 0.80 0.76 1"/>',
+        if fcol is None:
+            fh.write("".join(f"f {a + 1} {b + 1} {d + 1}\n" for a, b, d in fk))
+        else:
+            # one 2 x 2 texel block per triangle, all three corners at the block's middle: the triangle is drawn in one colour
+            # and neither filtering nor the first mipmap level mixes in a neighbour's colour
+            side = int(np.ceil(np.sqrt(len(fk))))
+            tex = np.zeros((side * 2, side * 2, 3), np.uint8)
+            n = np.arange(len(fk))
+            r, q = n // side, n % side
+            for dy in (0, 1):
+                for dx in (0, 1):
+                    tex[2 * r + dy, 2 * q + dx] = fcol
+            from PIL import Image
+            Image.fromarray(tex).save(out / "room-texture.png")
+            us, vs = (2 * q + 1) / (2 * side), 1 - (2 * r + 1) / (2 * side)
+            fh.write("".join(f"vt {a:.7f} {b:.7f}\n" for a, b in zip(us, vs)))
+            fh.write("".join(f"f {a + 1}/{i + 1} {b + 1}/{i + 1} {d + 1}/{i + 1}\n" for i, (a, b, d) in enumerate(fk)))
+    look = 'material="room_mat" rgba="1 1 1 1"' if fcol is not None else 'rgba="0.82 0.80 0.76 1"'
+    geoms = [f'      <geom name="room_look" type="mesh" mesh="room" contype="0" conaffinity="0" group="1" {look}/>',
              f'      <geom name="room_floor" type="plane" size="0 0 0.05" rgba="0.6 0.6 0.6 0" group="3"/>']
     for n, (i, j, k, ni, nj) in enumerate(boxes):
         cx = lo[0] + (i + ni / 2) * voxel
@@ -135,7 +157,9 @@ def convert(scan, out, voxel=0.05):
         geoms.append(f'      <geom name="room_box{n}" type="box" pos="{cx:.4f} {cy:.4f} {cz:.4f}" '
                      f'size="{ni * voxel / 2:.4f} {nj * voxel / 2:.4f} {voxel / 2:.4f}" group="3" rgba="0.9 0.3 0.2 0.25"/>')
     (out / "room.xml").write_text(
-        '<mujoco model="room">\n  <asset>\n    <mesh name="room" file="room.obj"/>\n  </asset>\n  <worldbody>\n'
+        '<mujoco model="room">\n  <asset>\n    <mesh name="room" file="room.obj"/>\n' + (
+        '    <texture name="room_tex" type="2d" file="room-texture.png"/>\n    <material name="room_mat" texture="room_tex" specular="0" shininess="0"/>\n'
+        if fcol is not None else '') + '  </asset>\n  <worldbody>\n'
         '    <body name="room">\n' + "\n".join(geoms) + "\n    </body>\n  </worldbody>\n</mujoco>\n")
 
     counts = {CLASSES[k] if k < len(CLASSES) else str(k): int((c == k).sum()) for k in np.unique(c)}

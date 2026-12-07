@@ -106,6 +106,48 @@ def surface_nets(tsdf, seen, lo, voxel):
     return verts.astype(np.float32), np.concatenate(faces).astype(np.uint32)
 
 
+def colours(v, frames, dev, near=0.04):
+    """Colour per vertex from the photos: every frame where the vertex lies in the picture and its distance agrees with that
+    frame's LiDAR depth within `near` (so hidden vertices are not coloured), weighted towards close, head-on views. Photos are
+    read at a quarter of their size. Returns uint8 rgb per vertex and how many views each got (grey where none)."""
+    from PIL import Image
+    pts = torch.tensor(v, device=dev, dtype=torch.float32)
+    ones = torch.ones(len(v), 1, device=dev)
+    acc = torch.zeros(len(v), 3, device=dev)
+    wsum = torch.zeros(len(v), device=dev)
+    views = torch.zeros(len(v), device=dev)
+    for n, f in enumerate(frames):
+        img = Image.open(f["colour"])
+        img.draft("RGB", (img.width // 4, img.height // 4))
+        img = img.convert("RGB")
+        pic = torch.tensor(np.asarray(img), device=dev, dtype=torch.float32)
+        ph, pw = pic.shape[:2]
+        s = pw / f["width"]
+        inv = torch.tensor(np.linalg.inv(f["pose"]), device=dev, dtype=torch.float32)
+        cam = torch.cat([pts, ones], 1) @ inv.T
+        z = -cam[:, 2]
+        u = cam[:, 0] / z * f["fx"] + f["cx"]
+        w_ = -cam[:, 1] / z * f["fy"] + f["cy"]
+        ok = (z > 0.1) & (u >= 0) & (u < f["width"] - 1) & (w_ >= 0) & (w_ < f["height"] - 1)
+        d = torch.tensor(np.nan_to_num(f["depth"]), device=dev, dtype=torch.float32)
+        dh, dw = d.shape
+        k = f["width"] / dw
+        du = torch.clamp((u / k).long(), 0, dw - 1)
+        dv = torch.clamp((w_ / k).long(), 0, dh - 1)
+        ok &= (torch.abs(d[dv, du] - z) < near)
+        pu = torch.clamp((u * s).long(), 0, pw - 1)
+        pv = torch.clamp((w_ * s).long(), 0, ph - 1)
+        r = torch.sqrt((u - f["cx"]) ** 2 + (w_ - f["cy"]) ** 2) / f["width"]       # distance from the picture's middle
+        wt = ok.float() / (z * z) * torch.clamp(1.0 - r, min=0.1)
+        acc += pic[pv, pu] * wt[:, None]
+        wsum += wt
+        views += ok.float()
+        if n % 100 == 0:
+            print(f"  coloured from {n}/{len(frames)} photos", flush=True)
+    col = torch.where(wsum[:, None] > 0, acc / wsum.clamp(min=1e-9)[:, None], torch.full_like(acc, 128))
+    return col.clamp(0, 255).byte().cpu().numpy(), views.cpu().numpy()
+
+
 def classes(v, f):
     tri = v[f]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
@@ -136,7 +178,10 @@ def main():
     tsdf, weight = fuse(frames, lo, shape, voxel, trunc, dev)
     v, f = surface_nets(tsdf, weight > 0, lo, voxel)
     c = classes(v, f)
-    f, c = np.concatenate([f, f[:, ::-1]]), np.concatenate([c, c])     # both windings: the renderer culls back faces
+    vc, views = colours(v, frames, dev)
+    fc = vc[f].astype(np.float32).mean(axis=1).round().astype(np.uint8)  # colour per triangle: mean of its corners
+    f, c, fc = np.concatenate([f, f[:, ::-1]]), np.concatenate([c, c]), np.concatenate([fc, fc])  # both windings: the renderer culls back faces
+    fc.tofile(scan / "mesh-face-colours.bin")
     for name in ("vertices", "faces", "face-classes", "classes"):
         p = scan / f"mesh-{name}.bin"
         if p.exists() and p.stat().st_size > 0:
@@ -145,7 +190,8 @@ def main():
     f.tofile(scan / "mesh-faces.bin")
     c.tofile(scan / "mesh-face-classes.bin")
     info = {"frames": len(frames), "voxel_m": voxel, "trunc_m": trunc, "volume": shape, "vertices": len(v), "triangles": len(f),
-            "floor_triangles": int((c == 2).sum()), "ceiling_triangles": int((c == 3).sum())}
+            "floor_triangles": int((c == 2).sum()), "ceiling_triangles": int((c == 3).sum()),
+            "vertices_coloured": int((views > 0).sum()), "views_per_vertex_median": float(np.median(views))}
     (scan / "mesh-from-depth.json").write_text(json.dumps(info, indent=1))
     print(json.dumps(info))
 

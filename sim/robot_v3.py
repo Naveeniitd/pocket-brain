@@ -90,6 +90,7 @@ DESIGN = {"hinge": "middle", "wheels": "back"}
 PHONE_MID = 0.0828                          # phone's middle above its foot hinge
 YOKE_UP = 0.085                             # nod axis above the head-turn horn face (cad/frame_parts.py NOD_UP)
 WHEEL_BACK, CASTER_FRONT = 0.030, (0.048, 0.052)       # casters were (46, +-40): wider = steadier to the sides
+CASTER_R = 0.008                            # front ball caster radius (16 mm ball); its centre sits CASTER_R above the floor
 SKID_BACK = 0.058                           # rear anti-tip skid (a screw head 1 mm above the desk), behind the centre
 BASE_LEFT = 0.008                           # bought parts: battery (115 g of the base's 300 g) lies 20 mm left of the middle
 
@@ -295,7 +296,7 @@ def xml(blocks=(), payload=0.0):
              else [("caster_f", CASTER_X, 0.0), ("caster_b", -CASTER_X, 0.0)])
     # priority=1: the caster's own (near zero) friction is used, so it slides like a ball caster
     casters = "".join(f'''
-      <geom name="{n}" type="sphere" pos="{x} {y} 0.008" size="0.008" rgba="{grey}" mass="0.003" {hit}
+      <geom name="{n}" type="sphere" pos="{x} {y} {CASTER_R}" size="{CASTER_R}" rgba="{grey}" mass="0.003" {hit}
             condim="3" priority="1" friction="0.02 0.001 0.0001"/>''' for n, x, y in spots)
     # weight of the base: battery low; with the wheels at the back it sits just ahead of the axle
     base_x = 0.0 if back else -0.012
@@ -468,6 +469,10 @@ def _watch(model, data):
         v.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
         v.cam.trackbodyid = model.body("base").id
         v.cam.distance, v.cam.azimuth, v.cam.elevation = 0.95, 140, -28
+        if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "room_cut") >= 0:   # room copy with a cutaway: draw that one
+            with v.lock():
+                v.opt.geomgroup[4], v.opt.geomgroup[5] = 0, 1
+                v.cam.distance, v.cam.elevation = 1.4, -45
         WATCH["runs"] += 1
         WATCH.update(viewer=v, model=model, n=0, wall=time.time(), sim=data.time)
     v = WATCH["viewer"]

@@ -60,10 +60,10 @@ def cutaway(room_dir, top=0.45):
         if line.startswith("v "):
             verts.append(float(line.split()[3]))
         elif line.startswith("f "):
-            idx = [int(x) for x in line.split()[1:4]]
+            idx = [int(x.split("/")[0]) for x in line.split()[1:4]]            # "v" or "v/vt" (coloured room)
             if max(verts[i - 1] for i in idx) <= top:
                 faces.append(line)
-    lines = [l for l in (room_dir / "room.obj").read_text().splitlines() if l.startswith("v ")]
+    lines = [l for l in (room_dir / "room.obj").read_text().splitlines() if l.startswith(("v ", "vt "))]
     out.write_text("# room mesh cut at %.2f m, for looks only\n" % top + "\n".join(lines) + "\n" + "\n".join(faces) + "\n")
     return out.name
 
