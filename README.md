@@ -150,11 +150,12 @@ robot then works in that copy, and the real brains, the phone's own model and th
 - [**Jobs in the copy**](docs/sim-room-tasks.mp4) (simulated, current body, real speed, true positions): the eraser put down 1 mm
   from its spot, the glue stick dropped and still standing, a toy block pushed 29.5 of 30 cm (1.4° off line)
   ([sim/show_twin_tasks.py](sim/show_twin_tasks.py)).
-- [**Real brains, simulated robot**](docs/sim-room-brain.mp4) (previous body, real speed with pauses for the answers): three typed commands. The laptop's
-  gemma4:12b read each in about 0.6 s and named the right thing 3 of 3 times, though it called the job "go to" rather than
-  "pick". What the robot's camera would see went to the real iPhone; its own model (2.2-2.9 s) and the laptop's (1.6-1.8 s)
-  pointed, and the laptop's point, which steered the robot, was on the thing in 6 of 6 looks. Picked 3 of 3 (grip size taken
-  from the simulator), put down on the floor 1 of 3 ([sim/show_room_brain.py](sim/show_room_brain.py)).
+- [**Real brains, simulated robot**](docs/sim-room-brain.mp4) (current body, real speed with pauses for the answers): three typed
+  commands. The laptop's gemma4:12b read each in 0.5-0.7 s and named the right thing 3 of 3 times, though it called the job
+  "go to" rather than "pick". What the robot's camera would see went to the real iPhone: its own model gave a point in 5 of 6 looks
+  (2.1-2.5 s), the laptop's in 6 of 6 (1.5-1.6 s), and the laptop's point, which steered the robot, was on the thing every time (the phone's points were not scored).
+  Picked 2 of 3: the green robot toy slipped out of the gripper (grip size taken from the simulator). Put down on the floor 1 of 3,
+  59 mm from its spot. One run; the same show with the previous body picked 3 of 3 ([sim/show_room_brain.py](sim/show_room_brain.py)).
 
 | Room copy, measured | Result | Source |
 |---|---|---|
@@ -243,7 +244,7 @@ measured field of view.
 | [Unsafe commands without and with the edge reflex](docs/sim-reflex.mp4) (stopping rule = the motor board's C code) | current | 1x |
 | [Three jobs on a small crowded table](docs/sim-small-desk.mp4): a hard case, 1 of 3 placed, the parked hand pushes another item | current | 4x |
 | [Jobs in a room copied from one phone scan](docs/sim-room-tasks.mp4): place, drop, push | current | 1x |
-| [Real brains (iPhone and laptop) steer the simulated robot in the room copy](docs/sim-room-brain.mp4) | previous | 1x, pauses for the answers |
+| [Real brains (iPhone and laptop) steer the simulated robot in the room copy](docs/sim-room-brain.mp4): 2 of 3 picked, 1 put down | current | 1x, pauses for the answers |
 | [Look, point, pick](docs/sim-loop-v3.mp4) | previous | 1x |
 | [Head following a person](docs/sim-smart-head.mp4) | previous | 1x |
 | [Motor board's control loop: edge stop, speed cap, link drop](docs/sim-board.mp4) | previous | 1x |
