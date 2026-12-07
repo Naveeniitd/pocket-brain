@@ -28,6 +28,7 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 | E16 | Servo bus protocol without servos | protocol test | 17 of 17 published packets reproduced; 0 of 1500 bad replies accepted |
 | E17 | Whole board loop with the simulator as body | simulation + protocol test | 0 of 200 beyond an edge; 0 of 995 damaged frames accepted |
 | E18 | Bluetooth link from the phone to a stand-in board | real phone + simulation | 100 % of frames accepted in 3 runs; round trip median 50 ms, 95th 82-85 ms |
+| E19 | Room copy for the simulator from one phone scan | real phone scan + simulation | Poses 0.39 cm; 20 of 20 drives without entering geometry; splat 24.2 dB, claim not met |
 
 ## E1: Gate in front of the scene model
 
@@ -538,3 +539,35 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 - **Limitations**: The stand-in board is a laptop, not the motor board: radio, Bluetooth stack and connection settings
   differ, so this tests the phone's code and the frame flow, not the board's radio or range. One distance, no staged
   interference. The command period measured 60 ms, not the nominal 50 ms. Simulated body.
+
+## E19: Room copy for the simulator from one phone scan
+
+- **Question**: Can one walk with the phone give a copy of an indoor room in which (1) the simulated robot drives with true
+  collisions and (2) a Gaussian splat renders views close to the real photos, with all processing on a laptop with Apple
+  silicon?
+- **Method**: App world mode with the scan setting (`app/RobotBrain/WorldSense.swift`, `BRAIN_WORLD_SCAN=1`): one ARKit
+  session records full-size photos with camera poses and intrinsics, LiDAR depth and the scene mesh with triangle classes;
+  exposure and white balance are locked after a still phase; photos are skipped while the phone moves fast. The mesh becomes a
+  MuJoCo scene (`tools/world/room_to_mujoco.py`): the mesh for looks only, a floor plane, and 5 cm boxes for every occupied cell
+  (MuJoCo collides meshes as convex hulls). The photos and ARKit poses become splat training data
+  (`tools/world/scan_to_splat_data.py`) and a splat is trained on the laptop GPU with msplat 1.1.4
+  (`tools/world/train_splat.py`). One scan of one room: a 120 s walk, 389 photos, 157,947 triangles.
+- **Claims**: (A) LiDAR points carried between consecutive photos with the saved poses agree with the measured depth to a
+  median of at most 2 cm (`tools/world/check_poses.py`; a deliberately wrong camera model is scored too, to show the check can
+  fail). (B) three tape-measured distances agree with the copy within 5 cm each. (C) with every 8th photo held out of
+  training, the median PSNR of splat renders at those poses is at least 25 dB. (D) in 20 drives between random free floor
+  cells, the robot's body never enters a wall or furniture box by more than 1 cm and stays upright on the floor
+  (`sim/test_twin_drive.py`).
+- **Result**:
+  - A holds: median 0.39 cm, 90th percentile 0.84 cm over 384 photo pairs (wrong camera model: 12.4 cm).
+  - B is not measured yet.
+  - C is not met: 23.90 dB (SSIM 0.859) after 7,000 steps in 64 s, and 24.21 dB (SSIM 0.860) after 30,000 steps in 496 s;
+    340 training and 49 held-out photos at 960 x 720. The trainer reported overfull image tiles in which some splats were
+    dropped.
+  - D holds: deepest entry into a box 3.5 mm, 20 of 20 drives upright and ending on scanned floor; 10 of 20 straight drives
+    reached their goal, the others were stopped by furniture.
+  - The trainer re-centres and scales camera positions; the change is measured per training (fit residual below 1e-7 m) and
+    applied when rendering from a pose in metres.
+- **Limitations**: One room, one scan. Collision geometry on a 5 cm grid; thin parts can be missed or thickened. The 25 dB
+  line is this project's choice. Photos and the room copy are not published.
+

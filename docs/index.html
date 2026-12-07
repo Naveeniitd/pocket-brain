@@ -192,6 +192,7 @@
     <div><strong><mark>0.32 s</mark></strong><p>Wheels at rest after the command link drops<small>The motor board's control loop parses command frames, caps the speed and applies the reflex. With the simulated robot as its body, 0 of 200 unsafe commands leave the desk, and 0 of 995 corrupted frames are accepted.</small></p><span class="src sim">simulated</span></div>
     <div><strong><mark>50 ms</mark></strong><p>Bluetooth round trip, phone to board<small>Median over three 60 s runs to a stand-in board on a laptop; 95th percentile 82 to 85 ms. Every command frame sent was accepted, and a staged 1 s silence stopped the wheels.</small></p><span class="src sim">real phone, stand-in board</span></div>
     <div><strong><mark>17 of 17</mark></strong><p>Servo messages match the published examples<small>The motor board's servo code reproduces the published reference packets byte for byte and accepts 0 of 1500 corrupted replies on an emulated bus.</small></p><span class="src sim">protocol test</span></div>
+    <div><strong><mark>0.39 cm</mark></strong><p>Camera poses of a room scan, checked against LiDAR depth<small>One walk with the phone gives a copy of an indoor room for the simulator. The simulated robot drove 20 of 20 times without entering walls or furniture. A Gaussian splat trained on the laptop renders held-out views at 24.2 dB PSNR, below the 25 dB target.</small></p><span class="src sim">real phone scan, simulated robot</span></div>
     <div><strong><mark>0.1 to 0.4 mm</mark></strong><p>Arm reach error<small>Inside the usable area.</small></p><span class="src sim">simulated</span></div>
   </div>
   <div class="pair">
@@ -275,6 +276,7 @@
   <h2>Scope and limitations</h2>
   <ul>
     <li>Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.</li>
+    <li>Splat rendering of a scanned room reaches 24.2 dB PSNR on held-out photos, below the 25 dB target.</li>
     <li>Motor-board firmware is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.</li>
     <li>The ESP32 program (Bluetooth LE and control loop) is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.</li>
     <li>Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.</li>

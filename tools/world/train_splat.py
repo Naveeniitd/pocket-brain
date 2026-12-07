@@ -1,6 +1,6 @@
 """Train a Gaussian splat of a scanned room on the Mac's GPU (msplat, Metal) and score it on held-out photos.
 
-    .venv/bin/python tools/world/train_splat.py <splat-data folder> [--iterations 7000] [--test-every 8]
+    .venv/bin/python tools/world/train_splat.py <splat-data folder> [--iterations 7000] [--test-every 8] [--downscale 2]
 
 The splat-data folder comes from tools/world/scan_to_splat_data.py. Every `test-every`-th photo is held out of training;
 PSNR / SSIM / L1 on those photos are msplat's own evaluation. Output next to the data folder, in ../splat/:
@@ -31,11 +31,12 @@ def main():
     data = Path(sys.argv[1])
     iterations = int(sys.argv[sys.argv.index("--iterations") + 1]) if "--iterations" in sys.argv else 7000
     test_every = int(sys.argv[sys.argv.index("--test-every") + 1]) if "--test-every" in sys.argv else 8
+    downscale = float(sys.argv[sys.argv.index("--downscale") + 1]) if "--downscale" in sys.argv else 1.0
     out = data.parent / "splat"
     out.mkdir(parents=True, exist_ok=True)
 
     doc = json.loads((data / "transforms.json").read_text())
-    dataset = msplat.Dataset(str(data), eval_mode=True, test_every=test_every)
+    dataset = msplat.Dataset(str(data), downscale_factor=downscale, eval_mode=True, test_every=test_every)
     # poses as msplat sees them vs as written (msplat's split: test = every test_every-th frame, as listed)
     train_frames = [f for i, f in enumerate(doc["frames"]) if i % test_every != 0]
     test_frames = [f for i, f in enumerate(doc["frames"]) if i % test_every == 0]
@@ -71,7 +72,7 @@ def main():
         Image.fromarray((np.concatenate([real, render], axis=1) * 255).astype(np.uint8)).save(out / f"heldout-{k}.jpg", quality=90)
 
     result = {"data": str(data), "iterations": iterations, "train_photos": dataset.num_train, "test_photos": dataset.num_test,
-              "test_every": test_every, "splats": trainer.splat_count, "train_seconds": round(seconds, 1),
+              "test_every": test_every, "downscale": downscale, "splats": trainer.splat_count, "train_seconds": round(seconds, 1),
               "median_ms_per_step": round(float(np.median(steps)), 2) if steps else None,
               "psnr_db": round(float(metrics["psnr"]), 2), "ssim": round(float(metrics["ssim"]), 4),
               "l1": round(float(metrics["l1"]), 4), "splat_from_arkit": {"scale": scale, "centre": centre.tolist(), "fit_residual": residual,

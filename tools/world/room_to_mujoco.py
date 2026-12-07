@@ -12,6 +12,8 @@ Output in the out folder:
                   floor (collision). Ceiling triangles are left out of the collision boxes and of the mesh.
   room.json       numbers: floor height found, size, triangles per class, voxels, boxes
   room-top.png    the occupied cells seen from above, to check against the room
+  room-grid.npz   the same from above as arrays: occupied (any box over the cell), floor (floor seen by the scan),
+                  origin (x, y of cell 0,0 corner) and cell size, in the MuJoCo frame
 
 MuJoCo treats a mesh geom as its convex hull when colliding, so a room cannot collide as one mesh; boxes on a grid are the
 simple, robust stand-in. A wheeled robot only needs the floor and what stands on it.
@@ -142,6 +144,15 @@ def convert(scan, out, voxel=0.05):
             "triangles": int(len(f)), "triangles_per_class": counts, "occupied_voxels": int(occ.sum()), "boxes": len(boxes)}
     (out / "room.json").write_text(json.dumps(info, indent=1))
     top = occ.any(axis=2)
+    # floor seen by the scan, on the same grid (where a robot may be placed)
+    floor_tri = fk[ck == 2]
+    floor_seen = np.zeros(top.shape, dtype=bool)
+    if len(floor_tri):
+        fp = sample_surface(v, floor_tri, voxel / 2)
+        fi = np.floor((fp[:, :2] - lo) / voxel).astype(int)
+        fi = fi[(fi >= 0).all(axis=1) & (fi < top.shape).all(axis=1)]
+        floor_seen[fi[:, 0], fi[:, 1]] = True
+    np.savez(out / "room-grid.npz", occupied=top, floor=floor_seen, origin=lo, cell=voxel)
     try:
         from PIL import Image
         img = np.where(top.T[::-1], 40, 235).astype(np.uint8)
