@@ -30,13 +30,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build", "sim")
 ROOM = os.environ.get("ROBOT_SCENE") == "room"       # draw scenes in the photographed room (sim/render_real.py)
 
-WHEEL_R, WHEEL_Y = 0.0215, 0.060            # 43 mm wheels, 120 mm apart
+sys.path.insert(0, os.path.join(ROOT, "cad"))
+import frame_parts as fp                    # ONE source of truth for the body's sizes (mm): the simulator reads them from there
+WHEEL_R, WHEEL_Y = fp.WHEEL_D / 2000, fp.WHEEL_Y / 1000      # 43 mm wheels, 120 mm apart
 CASTER_X = 0.048
-HEAD_AT = (-0.008, 0.010, 0.1121)              # head-turn servo's horn face (cad/frame_parts.py HEAD_HORN_Z)
+HEAD_AT = (fp.HEAD_XY[0] / 1000, fp.HEAD_XY[1] / 1000, fp.HEAD_HORN_Z / 1000)   # head-turn servo's horn face
 LENS = (0.006, 0.016, 0.146)                # main camera, from the hinge (phone upright)
-SHOULDER = (0.008, -0.070, 0.097)           # lift axis of the (right) arm (cad/frame_parts.py: 8 mm forward to clear the wheel, 97 mm up)
-REACH = (0.13, 0.07)                        # where a thing should end up for the arm: ahead of the centre, to the right
-CARRY_AT = (0.11, -0.07)                    # where a carried thing is held (base frame x, y)
+SHOULDER = (fp.SHOULDER_XY[0] / 1000, fp.SHOULDER_XY[1] / 1000, fp.SHOULDER_Z / 1000)   # lift axis of the (right) arm
+REACH = (0.13, -SHOULDER[1])                # where a thing should end up for the arm: ahead of the centre, straight ahead of the shoulder
+CARRY_AT = (0.11, SHOULDER[1])              # where a carried thing is held (base frame x, y): in front of the shoulder
 L1, L2, HAND = 0.090, 0.090, 0.045          # upper arm, forearm, wrist to grip centre
 TRAVEL_OPEN = 0.020                         # fingers while the arm travels and when letting go: 40 mm
 GRIP_OPEN = 0.030                           # each finger: 60 mm between the fingers (was 40; stress test 2026-12-05)
@@ -88,12 +90,15 @@ STEP_HOOK = None                            # function(model, data) called every
 #           "back"   = wheels moved back, two ball casters at the front corners
 DESIGN = {"hinge": "middle", "wheels": "back"}
 PHONE_MID = 0.0828                          # phone's middle above its foot hinge
-YOKE_UP = 0.085                             # nod axis above the head-turn horn face (cad/frame_parts.py NOD_UP)
-WHEEL_BACK, CASTER_FRONT = 0.030, (0.048, 0.052)       # casters were (46, +-40): wider = steadier to the sides
+YOKE_UP = fp.NOD_UP / 1000                  # nod axis above the head-turn horn face
+WHEEL_BACK = -fp.WHEEL_X / 1000             # drive axle behind the centre (0: under the middle)
+CASTER_FRONT = (fp.CASTERS[0][0] / 1000, abs(fp.CASTERS[0][1]) / 1000)   # two front ball casters (x ahead, +-y)
 CASTER_LAYOUT = "two_front"                 # "two_front": two ball casters ahead + rear skid; "diamond": one caster ahead in the middle, one behind (no skid)
 CASTER_R = 0.008                            # front ball caster radius (16 mm ball); its centre sits CASTER_R above the floor
-SKID_BACK = 0.058                           # rear anti-tip skid (a screw head 1 mm above the desk), behind the centre
-BASE_LEFT = 0.008                           # bought parts: battery (115 g of the base's 300 g) lies 20 mm left of the middle
+SKID_BACK = -fp.SKID[0] / 1000              # rear anti-tip skid (a screw head 1 mm above the desk), behind the centre
+BATTERY_KG = 0.115                          # of the prototype base's 0.300 kg; the rest of the base is taken as centred
+BASE_FWD = BATTERY_KG * fp.BATTERY_X / 1000 / 0.300      # where the prototype base's weight sits, from the battery's place
+BASE_LEFT = BATTERY_KG * fp.BATTERY_Y / 1000 / 0.300
 
 
 def set_design(hinge=None, wheels=None):
@@ -124,7 +129,6 @@ def set_parts(kind):
     MASS.update(PROTOTYPE_MASS if kind == "prototype" else CONCEPT_MASS)
 
 
-sys.path.insert(0, os.path.join(ROOT, "cad"))
 printed, servo_look = "0.86 0.86 0.9 1", "0.13 0.13 0.15 1"
 FRAME_NAMES = {"plate_low": "p_plate_low", "plate_top": "p_plate_top", "battery": "p_battery", "board": "p_board",
                "motor_l": "p_motor_l", "motor_r": "p_motor_r", "servo_headturn": "p_servo_headturn",
@@ -303,9 +307,9 @@ def xml(blocks=(), payload=0.0):
     casters = "".join(f'''
       <geom name="{n}" type="sphere" pos="{x} {y} {CASTER_R}" size="{CASTER_R}" rgba="{grey}" mass="0.003" {hit}
             condim="3" priority="1" friction="0.02 0.001 0.0001"/>''' for n, x, y in spots)
-    # weight of the base: battery low; with the wheels at the back it sits just ahead of the axle
-    base_x = 0.0 if back else -0.012
     proto = PARTS["kind"] == "prototype"
+    # weight of the base, low: the prototype's follows the battery's place in the CAD; the concept's sits just ahead of the axle
+    base_x = BASE_FWD if proto else 0.0 if back else -0.012
     if proto:
         base_looks = (frame_geoms("base")
                       + _box((0.045, -0.030, 0.0205), (0.030, 0.017, 0.008), "0.2 0.3 0.8 1", name="p_regulator")    # 5 V regulator
@@ -412,8 +416,10 @@ def xml(blocks=(), payload=0.0):
 </mujoco>"""
 
 
-FOLD = np.array([1.3, -2.1, 0.6, 0.9, 0.0])         # arm parked: raised beside the head, 16 mm clear of the phone at every head pose
-                                                    # in use (nod 0..60 at any turn; nod back only when turned round). Was [0, -1.9, 2.6, 0.9, 0]: hit the phone
+FOLD = np.array([-1.25, -0.7, 2.4, 0.0, 0.0])       # arm parked: low at the front right, forearm folded back; 4 mm or more clear of the
+                                                    # head at every head pose in use (nod 0..60 at any turn; nod back only when turned
+                                                    # round), the narrowest such pose found (robot 210 mm wide). Was [1.3, -2.1, 0.6, 0.9, 0]
+                                                    # (raised beside the head): with the arm mount 35 mm right it met the head
 
 
 def build(blocks=(), payload=0.0, arm=FOLD, nod=0.0, pan=0.0):
@@ -734,8 +740,24 @@ def wheels(data, left, right):
     data.actuator("wheel_l").ctrl, data.actuator("wheel_r").ctrl = left, right
 
 
-def park(model, data):
-    """After a put-down: arm back to its parked place."""
+def grip_point(data):
+    """Grip centre in the base's frame from the arm's commanded angles (the inverse of arm_angles; hand taken as pointing down)."""
+    pan, lift, elbow = (data.actuator(n).ctrl[0] for n in ARM[:3])
+    a1 = -lift
+    a2 = a1 - elbow
+    r, h = L1 * math.cos(a1) + L2 * math.cos(a2), L1 * math.sin(a1) + L2 * math.sin(a2)
+    return SHOULDER[0] + r * math.cos(pan), SHOULDER[1] + r * math.sin(pan), h - HAND + SHOULDER[2]
+
+
+def park(model, data, lift=0.05):
+    """After a put-down: hand straight up by `lift` m, clear of what it let go of (the parked pose is low at the front
+    right, and the swing there would sweep through a thing standing in front of the shoulder), then to the parked place."""
+    x, y, z = grip_point(data)
+    for dz in (lift, lift / 2):
+        up = arm_angles(x, y, z + dz)
+        if up is not None:
+            move_arm(model, data, up, 0.4, 0.1)
+            break
     move_arm(model, data, FOLD, 0.9)
 
 

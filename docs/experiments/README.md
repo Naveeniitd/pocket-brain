@@ -29,6 +29,7 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 | E17 | Whole board loop with the simulator as body | simulation + protocol test | 0 of 200 beyond an edge; 0 of 995 damaged frames accepted |
 | E18 | Bluetooth link from the phone to a stand-in board | real phone + simulation | 100 % of frames accepted in 3 runs; round trip median 50 ms, 95th 82-85 ms |
 | E19 | Room copy for the simulator from one phone scan | real phone scan + simulation | Poses 0.39 cm; 20 of 20 drives without entering geometry; splat 24.2 dB, claim not met |
+| E23 | Narrower arm mount checked in CAD and simulation | simulation | Width 222 -> 210 mm; clearance and picks hold; 3 mm cables kept; desk-edge reflex 0 of 200 |
 
 ## E1: Gate in front of the scene model
 
@@ -571,3 +572,42 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 - **Limitations**: One room, one scan. Collision geometry on a 5 cm grid; thin parts can be missed or thickened. The 25 dB
   line is this project's choice. Photos and the room copy are not published.
 
+## E23: Narrower arm mount checked in CAD and simulation
+
+- **Question**: Does moving the arm mount from 70 mm to 35 mm right of the centre line keep the body's clearances,
+  picks and stability, when the change is made in the CAD source (`cad/frame_parts.py`) and the simulator reads its
+  sizes from there?
+- **Method**: Baseline and changed body run through the same tests: clearance sweeps (`sim/test_frame_clear.py`:
+  standing, 531 head poses, arm travel, a pick grid 8-22 cm ahead), `sim/test_objects.py`, `sim/show_twin_tasks.py`
+  in a scanned room, `sim/test_stress.py`, `sim/test_reflex.py` (four sensors, 200 unsafe drives), the room edge-case
+  bench `sim/test_room_edges.py`, `sim/test_carry.py` and `sim/test_small_desk.py` (3 scenes). Consequences of the move
+  were placed in the CAD and each checked: mount 26 mm ahead (clear of the head's turning circle), arm-turn servo body
+  pointing back, head-turn pad 12 mm (was 6), a new arm-servo strap with top tabs, the driver board under the top
+  plate, and a parked arm pose low at the front right that keeps at least 4 mm from the head at every head pose. Two
+  drive-axle positions were compared on the same tests: under the centre and 30 mm behind it.
+- **Claims**: (1) no clearance hit standing or over the head sweep; at least 58 clear pick spots (the baseline's count)
+  and no hit within 4 cm of the spot the arm works at. (2) picks, carries and put-downs no fewer than the baseline.
+  (3) stability limits no worse than the baseline. (4) four sensors at lead 50 mm: 0 falls in 200.
+- **Result** (simulated robot, bought-part weights; axle 30 mm behind the centre):
+  - Width with the arm parked 210 mm (baseline 222); whole robot 220 x 208 x 275 mm with the arm held out.
+  - (1) holds: 0 hits standing and over the head sweep; 66 clear pick spots of 75 reachable (baseline 58 of 65); the 5
+    remaining hits are at spots 8-12 cm ahead, left of the centre line or close to the body.
+  - (2) holds: 60 of 60 picked, carried and put down; room tasks: placed 1 mm from the spot, dropped item upright, block
+    pushed 29.5 of 30 cm; carry 10 of 10 picked, 9 of 10 put down; small table 3 of 9 jobs (baseline 3 of 9).
+  - (3) partly: bump crossing as baseline (3 mm cable, 3 mm step; 2 mm cable at 30 degrees, baseline 3 mm); a shove on
+    the phone tips it at 4 N towards behind (baseline 3 N), 3 N towards the right (same), 4 N ahead (baseline: 7 degrees);
+    the first tip on a slope at 9 degrees (as baseline); a full reverse at 0.26 m/s with the arm at full reach holding
+    100 g tips it onto the hand (0 of 12), while braking with 45 g at 20 cm reach holds.
+  - Static tip limit with the arm reaching farthest ahead 111 g (baseline 151 g), farthest to the right 167 g (baseline
+    97 g); pick area in front of the robot 401 cm2 (baseline 338 cm2); 20 of 20 drive, pick, carry and put-down runs.
+  - (4) holds: 0 falls in 200, closest +2 mm; 0 of 60 open-desk drives blocked.
+  - Axle position compared on the same tests. Under the centre, the front casters can rise 0.8 mm before the rear skid
+    touches (30 mm behind: 2.8 mm); it crosses no 2 mm cable, and with the rear sensors 50 mm behind the wheels 32 of 200
+    reflex drives fall, all reversing (rear sensors 50 mm behind the skid: 0 of 200). The CAD uses 30 mm behind.
+  - Parking lifts the hand 5 cm before the swing to the low pose: an item dropped in front of the arm stays upright in
+    7 of 7 drives (0 of 7 without the lift).
+- **Limitations**: Simulation only; servo, motor and battery figures are seller values or estimates. The parked hand
+  reaches 103-125 mm from the centre at 1-7 cm height while the path planner treats the body as round, so the robot
+  nudged 3 of 12 other items on a crowded table and in 1 of 10 carry runs (baseline 0). A full reverse with
+  a load at full reach needs a speed limit. The stress-test picks draw their spots from what each arm reaches, so the
+  19 of 20 against 20 of 20 is not like for like.

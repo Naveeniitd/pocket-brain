@@ -23,7 +23,7 @@ CELL = 0.01
 X0, X1, Y0, Y1 = -0.5, 1.1, -0.8, 0.8
 HARD = 0.085        # the axle never comes closer than this to anything
 SOFT = 0.125        # closer than this costs extra, so paths keep a margin when they can
-REACH_AHEAD, REACH_RIGHT = bot.REACH      # (0.13, 0.07) for body A      # where the target should end up, from the robot's centre
+REACH_AHEAD, REACH_RIGHT = bot.REACH      # where the target should end up, from the robot's centre: ahead, right (m)
 HEAD_TO_TARGET = math.atan2(-REACH_RIGHT, REACH_AHEAD - bot.HEAD_AT[0])   # head turn that faces the target when standing there
 
 

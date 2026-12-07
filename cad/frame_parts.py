@@ -38,8 +38,9 @@ WHEEL_D, WHEEL_W = 43.0, 19.0
 BOARD = (65.0, 65.0)                  # driver board; holes 49 x 58 (which way round NOT known)
 BATTERY = (75.0, 35.0, 24.0)             # Orange 3S 1500 mAh: 74 x 34 x 23 (30C) or x 24 (40C), seller figures +-2%
 MOTOR = (12.0, 34.0, 10.0)            # N20 with encoder: across, long (GUESS: not published), tall
+BATTERY_LONG = "x"                    # the battery's long side along x (front to back)
 BATTERY_X = 18.0                      # battery's middle: ahead of the wheel motors (it does not fit between them)
-BATTERY_Y = 20.0                      # 20 mm LEFT: weight away from the arm's side (tipping to the right 60 -> 100 g with the wider casters)
+BATTERY_Y = 20.0                      # 20 mm LEFT: weight away from the arm's side
 SKID = (-58.0, 0.0)                   # rear anti-tip skid: head of an M3 screw 1 mm above the desk (stops a fall backwards)
 CASTER_H = 15.0                       # ball caster height (seller's figure, unverified)
 
@@ -51,15 +52,21 @@ LOW_TOP = 16.5                        # top of the lower plate: the wheel motors
 STANDOFF = 50.0                       # bought M3 standoffs between the plates
 TOP_UNDER = LOW_TOP + STANDOFF        # 66.5
 TOP_TOP = TOP_UNDER + PLATE_T         # 69.5
-WHEEL_X, WHEEL_Y = -30.0, 60.0
+WHEEL_X, WHEEL_Y = -30.0, 60.0        # drive axle 30 mm behind the middle: the front casters can rise 2.8 mm before the rear skid
+                                      # touches (axle under the middle: 0.8 mm, too little for a 2 mm cable)
 CASTERS = ((48.0, 52.0), (48.0, -52.0))   # was (46, +-40): wider, inside the wheels' width; the plate has two ears for them
 POSTS = ((27.0, 54.0), (27.0, -54.0), (-52.0, 25.0), (-52.0, -25.0))
 HEAD_XY = (-8.0, 10.0)                # 10 mm LEFT of the middle: room for the arm (on the right) to swing past the head
-HEAD_PAD = 6.0                        # the head-turn servo stands on a pad: the turntable passes 5 mm above the shoulder bracket
-HEAD_HORN_Z = TOP_TOP + HEAD_PAD + S_BOT + S_HORN # 112.1
+HEAD_PAD = 12.0                       # the head-turn servo stands on a pad: the yoke turns 5 mm above the lift servo's frame at the
+                                      # shoulder (which sits inside the yoke's turning circle; at 6 mm they met at some head turns)
+HEAD_HORN_Z = TOP_TOP + HEAD_PAD + S_BOT + S_HORN # 118.1
 NOD_UP = 85.0                         # nod axis above the head-turn horn face (phone's shelf swings 2 mm clear of the turntable)
-SHOULDER_XY = (8.0, -70.0)
+SHOULDER_XY = (26.0, -35.0)           # arm mount 35 mm right of the middle (body 35 mm narrower, more weight on the left wheel) and
+                                      # 26 mm ahead: clear of the head yoke's turning circle (at 8 mm ahead the yoke stood over it)
 ARM_HORN_Z = TOP_UNDER - S_TOP + S_HORN           # 71.0: arm-turn servo hangs under the top plate, horn through it
+ARM_SERVO_LONG = ("x", -1)            # its body points back from the shaft (to the right it meets the front post and leaves the plate; to the left, the board)
+STRAP_TAB = 8.0                       # the arm-servo strap's end walls carry a tab each at the top, screwed up into the top plate
+BOARD_XY = (-6.0, 13.5)               # driver board's middle: left of the arm-turn servo; its holes miss the head-turn servo's foot
 RING = (S_L + 2 * FIT + 2 * WALL, 26.0, S_W + 2 * FIT + 2 * WALL)       # frame round a servo body: 52, 26, 31.4
 RING_X = S_L / 2 - S_OFF              # ring's middle, from the shaft, along the body (10.2)
 SHOULDER_DROP = 26.0                  # lift axis above the arm-turn horn face (room for the servo frame to swing)
@@ -110,10 +117,34 @@ def _horn_holes(centre, axis, length=8.0):
     return out
 
 
+def battery():
+    """Battery's middle and size (its long side along BATTERY_LONG)."""
+    size = BATTERY if BATTERY_LONG == "x" else (BATTERY[1], BATTERY[0], BATTERY[2])
+    return (BATTERY_X, BATTERY_Y, LOW_TOP + BATTERY[2] / 2), size
+
+
+def arm_servo_at(u, v=0.0):
+    """Plate point (x, y) near the arm-turn servo: u along its body from the shaft (+ = towards the long end), v across."""
+    p = list(SHOULDER_XY)
+    a = "xy".index(ARM_SERVO_LONG[0])
+    p[a] += ARM_SERVO_LONG[1] * u
+    p[1 - a] += v
+    return p
+
+
+def arm_servo_size(along, across):
+    s = [0.0, 0.0]
+    a = "xy".index(ARM_SERVO_LONG[0])
+    s[a], s[1 - a] = along, across
+    return s
+
+
 def parts():
     hx, hy = HEAD_XY
     sx, sy = SHOULDER_XY
     low_z, top_z = LOW_TOP - PLATE_T / 2, TOP_UNDER + PLATE_T / 2
+    u0, u1 = -S_OFF - FIT, S_L - S_OFF + FIT                                                        # arm-servo strap: inner faces of its end walls
+    tabs = (u0 - WALL - STRAP_TAB / 2, u1 + WALL + STRAP_TAB / 2)                                   # strap tabs' middles (screws), along the servo
     P = {}
 
     # 1. lower plate: wheels in notches, motors and battery on top, casters underneath
@@ -125,7 +156,10 @@ def parts():
         s.append(("cut", "box", (WHEEL_X, side * (WHEEL_Y + 3), low_z), (WHEEL_D + 5, WHEEL_W + 7, PLATE_T + 2), ""))
         s.append(("cut", "cyl", (WHEEL_X - 9, side * 38, low_z), (1.1, PLATE_T + 2, "z"), ""))      # motor bracket screws (spacing GUESS)
         s.append(("cut", "cyl", (WHEEL_X + 9, side * 38, low_z), (1.1, PLATE_T + 2, "z"), ""))
-        s.append(("cut", "box", (BATTERY_X, BATTERY_Y + side * 21, low_z), (20, 3, PLATE_T + 2), ""))                 # battery strap slots
+        if BATTERY_LONG == "x":                                                                     # battery strap slots, either side of its narrow width
+            s.append(("cut", "box", (BATTERY_X, BATTERY_Y + side * (BATTERY[1] / 2 + 3.5), low_z), (20, 3, PLATE_T + 2), ""))
+        else:
+            s.append(("cut", "box", (BATTERY_X + side * (BATTERY[1] / 2 + 3.5), BATTERY_Y, low_z), (3, 20, PLATE_T + 2), ""))
     for x, y in CASTERS:
         s.append(("cut", "cyl", (x, y, CASTER_H - (CASTER_H - (LOW_TOP - PLATE_T)) / 2), (12.0, CASTER_H - (LOW_TOP - PLATE_T) + 0.01, "z"), ""))  # seat: caster top at its height
         s.append(("cut", "cyl", (x - 7.5, y, low_z), (1.1, PLATE_T + 2, "z"), ""))                 # caster screws (15 mm apart: unverified)
@@ -134,9 +168,10 @@ def parts():
         s.append(("cut", "cyl", (x, y, low_z), (1.7, PLATE_T + 2, "z"), ""))
     P["plate_low"] = {"body": "base", "solids": s}
 
-    # 2. top plate: head-turn servo stands on it in a low frame; arm-turn servo hangs under its right ear
+    # 2. top plate: head-turn servo stands on it in a low frame; arm-turn servo hangs under it, its strap's tabs under an ear
+    ear = (u0 - WALL - STRAP_TAB - 2, u1 + WALL + STRAP_TAB + 2)
     s = [("add", "cyl", (0, 0, top_z), (PLATE_R, PLATE_T, "z"), ""),
-         ("add", "box", (sx, sy - 2, top_z), (S_W + 14, 34, PLATE_T), "")]
+         ("add", "box", (*arm_servo_at(sum(ear) / 2), top_z), (*arm_servo_size(ear[1] - ear[0], S_W + 2 * FIT + 6), PLATE_T), "")]
     frame_h = 12.0                                                                                  # low walls round the head-turn servo's foot
     fx, fy = hx, hy + RING_X
     for dx, dy, wx, wy in ((0, S_L / 2 + FIT + WALL / 2, S_W + 2 * FIT + 2 * WALL, WALL), (0, -(S_L / 2 + FIT + WALL / 2), S_W + 2 * FIT + 2 * WALL, WALL),
@@ -145,23 +180,29 @@ def parts():
     s.append(("add", "box", (fx, fy, TOP_TOP + HEAD_PAD / 2), (S_W + 2 * FIT, S_L + 2 * FIT, HEAD_PAD), ""))    # pad under the servo
     s.append(("cut", "cyl", (hx, hy, TOP_TOP + HEAD_PAD - 2.5), (4.0, 5.02, "z"), ""))               # head servo's idler sinks into the pad
     s.append(("cut", "cyl", (sx, sy, top_z), (HORN_R + 1.5, PLATE_T + 2, "z"), ""))                 # arm-turn horn comes up through the plate
-    for side in (1, -1):                                                                            # screws for the arm-servo strap
-        s.append(("cut", "cyl", (sx + side * (S_W / 2 + 4.5), sy - S_OFF - 2, top_z), (1.7, PLATE_T + 2, "z"), ""))
-        s.append(("cut", "cyl", (sx + side * (S_W / 2 + 4.5), sy + S_L - S_OFF + 2 - 8, top_z), (1.7, PLATE_T + 2, "z"), ""))
+    for u in tabs:                                                                                  # screws up into the arm-servo strap's tabs
+        for v in (-7.0, 7.0):
+            s.append(("cut", "cyl", (*arm_servo_at(u, v), top_z), (1.7, PLATE_T + 2, "z"), ""))
+    bx, by = BOARD_XY
     for dx in (-24.5, 24.5):                                                                        # driver board hangs under the plate (49 x 58: which way unverified)
         for dy in (-29.0, 29.0):
-            s.append(("cut", "cyl", (12 + dx, dy, top_z), (1.7, PLATE_T + 2, "z"), ""))
+            s.append(("cut", "cyl", (bx + dx, by + dy, top_z), (1.7, PLATE_T + 2, "z"), ""))
     for x, y in POSTS:
         s.append(("cut", "cyl", (x, y, top_z), (1.7, PLATE_T + 2, "z"), ""))
-    s.append(("cut", "box", (hx - 22, hy, top_z), (8, 14, PLATE_T + 2), ""))                         # cables up to the head
+    s.append(("cut", "box", (hx - 36, hy, top_z), (8, 14, PLATE_T + 2), ""))                         # cables up to the head, behind the board
     P["plate_top"] = {"body": "base", "solids": s}
 
-    # 3. strap that holds the arm-turn servo up against the top plate (a U under the servo's two ends)
+    # 3. strap that holds the arm-turn servo up against the top plate: a U under the servo's two ends, no wider than the
+    #    servo (the right wheel runs 3 mm beside it), with a tab at the top of each end wall, screwed up into the plate
     servo_low = TOP_UNDER - S_TOP - S_BOT                                                           # underside of the servo body
-    y0, y1 = sy - S_OFF - FIT, sy + S_L - S_OFF + FIT
-    s = [("add", "box", (sx, (y0 + y1) / 2, servo_low - FIT - WALL / 2), (S_W + 2 * FIT, y1 - y0 + 2 * WALL, WALL), "")]
-    for y in (y0 - WALL / 2, y1 + WALL / 2):
-        s.append(("add", "box", (sx, y, (servo_low - FIT - WALL + TOP_UNDER) / 2), (S_W + 2 * FIT + 15, WALL, TOP_UNDER - servo_low + FIT + WALL), ""))
+    across = S_W + 2 * FIT
+    s = [("add", "box", (*arm_servo_at((u0 + u1) / 2), servo_low - FIT - WALL / 2), (*arm_servo_size(u1 - u0 + 2 * WALL, across), WALL), "")]
+    for u in (u0 - WALL / 2, u1 + WALL / 2):
+        s.append(("add", "box", (*arm_servo_at(u), (servo_low - FIT - WALL + TOP_UNDER) / 2), (*arm_servo_size(WALL, across), TOP_UNDER - servo_low + FIT + WALL), ""))
+    for u in tabs:
+        s.append(("add", "box", (*arm_servo_at(u), TOP_UNDER - WALL / 2), (*arm_servo_size(STRAP_TAB, across), WALL), ""))
+        for v in (-7.0, 7.0):
+            s.append(("cut", "cyl", (*arm_servo_at(u, v), TOP_UNDER - WALL / 2), (1.25, WALL + 2, "z"), ""))   # M3 screws cut their own thread
     s.append(("cut", "cyl", (sx, sy, servo_low - FIT - WALL / 2), (4.0, WALL + 2, "z"), ""))        # idler
     P["arm_servo_strap"] = {"body": "base", "solids": s}
 
@@ -240,14 +281,14 @@ def bought():
     sx, sy = SHOULDER_XY
     B = {}
     B["servo_headturn"] = dict(_servo("z", (hx, hy, TOP_TOP + HEAD_PAD + S_BOT), ("y", 1), ["plate_top", "head_yoke"]), body="base")
-    B["servo_armturn"] = dict(_servo("z", (sx, sy, TOP_UNDER - S_TOP), ("y", 1), ["plate_top", "arm_servo_strap", "shoulder_bracket"]), body="base")
+    B["servo_armturn"] = dict(_servo("z", (sx, sy, TOP_UNDER - S_TOP), ARM_SERVO_LONG, ["plate_top", "arm_servo_strap", "shoulder_bracket"]), body="base")
     B["servo_nod"] = dict(_servo("-y", (0, UPRIGHT_IN + 4 + S_TOP, NOD_UP), ("z", -1), ["head_yoke", "head_cradle"]), body="head_pan")
     B["servo_lift"] = dict(_servo("y", (0, 0, 0), ("x", 1), ["upper_arm", "shoulder_bracket"]), body="upper")
     B["servo_elbow"] = dict(_servo("y", (0, 0, 0), ("x", 1), ["forearm", "upper_arm"]), body="fore")
     B["servo_wrist"] = {"body": "fore", "mates": ["forearm"], "solids": [("add", "box", (L2 - 17 + C_L / 2, 0, 0), (C_L, C_T, C_W), "")]}
     B["phone"] = {"body": "head_nod", "mates": ["head_cradle"], "solids": [("add", "box", (0, 0, 0), PHONE, "")]}
-    B["battery"] = {"body": "base", "mates": ["plate_low"], "solids": [("add", "box", (BATTERY_X, BATTERY_Y, LOW_TOP + BATTERY[2] / 2), BATTERY, "")]}
-    B["board"] = {"body": "base", "mates": ["plate_top"], "solids": [("add", "box", (12, 0, TOP_UNDER - 6 - 6.5), (BOARD[0], BOARD[1], 13.0), "")]}   # 6 mm spacers; 13 mm deep with parts (GUESS)
+    B["battery"] = {"body": "base", "mates": ["plate_low"], "solids": [("add", "box", *battery(), "")]}
+    B["board"] = {"body": "base", "mates": ["plate_top"], "solids": [("add", "box", (*BOARD_XY, TOP_UNDER - 6 - 6.5), (BOARD[0], BOARD[1], 13.0), "")]}   # 6 mm spacers; 13 mm deep with parts (GUESS)
     for name, side in (("motor_l", 1), ("motor_r", -1)):
         B[name] = {"body": "base", "mates": ["plate_low"], "solids": [("add", "box", (WHEEL_X, side * (WHEEL_Y - WHEEL_W / 2 - 2 - MOTOR[1] / 2), LOW_TOP + MOTOR[2] / 2), MOTOR, "")]}
     for i, (x, y) in enumerate(POSTS):

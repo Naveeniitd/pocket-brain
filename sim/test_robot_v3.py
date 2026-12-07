@@ -37,15 +37,16 @@ def reachable(x, y):
 GRID = [(round(x, 3), round(y, 3)) for x in np.arange(-0.12, 0.30, 0.01) for y in np.arange(-0.30, 0.18, 0.01)]
 REACH = [p for p in GRID if reachable(*p) is not None]
 FRONT = [p for p in REACH if p[0] > 0.02]
+ROW = min({p[1] for p in REACH}, key=lambda y: abs(y - bot.SHOULDER[1]))      # grid row nearest the shoulder's line
 
 if "reach" in parts:
     print("== REACH (grasp 14 mm above the desk, hand pointing down) ==")
     xs, ys = [p[0] for p in REACH], [p[1] for p in REACH]
     print(f"area the arm can pick from: {len(REACH)} cm2 in total, {len(FRONT)} cm2 in front of the robot")
     print(f"  forwards: x from {min(xs) * 100:.0f} to {max(xs) * 100:.0f} cm from the robot's centre; "
-          f"sideways: y from {min(ys) * 100:.0f} to {max(ys) * 100:.0f} cm (arm is on the right, y = -7)")
-    line = sorted(p[0] for p in REACH if abs(p[1] - bot.SHOULDER[1]) < 1e-6 and p[0] > 0)
-    print(f"  straight ahead of the shoulder: {line[0] * 100:.0f} to {line[-1] * 100:.0f} cm "
+          f"sideways: y from {min(ys) * 100:.0f} to {max(ys) * 100:.0f} cm (arm is on the right, y = {bot.SHOULDER[1] * 100:.1f})")
+    line = sorted(p[0] for p in REACH if abs(p[1] - ROW) < 1e-6 and p[0] > 0)
+    print(f"  straight ahead of the shoulder (row y = {ROW * 100:.0f} cm): {line[0] * 100:.0f} to {line[-1] * 100:.0f} cm "
           f"= {(line[0] - 0.064) * 100:.0f} to {(line[-1] - 0.064) * 100:.0f} cm beyond the base's front edge")
     mid = sorted(p[0] for p in REACH if p[1] == 0.0 and p[0] > 0)
     print(f"  on the robot's centre line: {mid[0] * 100:.0f} to {mid[-1] * 100:.0f} cm" if mid else "  centre line: none")
@@ -87,7 +88,7 @@ if "torque" in parts:
 DESIGNS = [("as drawn: hinge at the phone's foot, wheels at the sides", "foot", "middle"),
            ("hinge through the phone's middle, wheels at the sides", "middle", "middle"),
            ("hinge through the phone's middle, wheels at the back", "middle", "back")]
-FAR = max((p for p in FRONT if abs(p[1] - bot.SHOULDER[1]) < 1e-6), key=lambda p: p[0])
+FAR = max((p for p in FRONT if abs(p[1] - ROW) < 1e-6), key=lambda p: p[0])
 SIDE = min((p for p in REACH if abs(p[0]) < 0.005), key=lambda p: p[1])
 POSES = [("arm folded", bot.FOLD), ("carrying, 13 cm ahead", bot.arm_angles(bot.REACH[0], -bot.REACH[1], ABOVE)),
          ("reaching farthest ahead", bot.arm_angles(*FAR, ABOVE)),
@@ -242,7 +243,7 @@ if "pick" in parts:
             bx, by, _ = bot.axle_pose(data)
             gap = math.hypot(goal[0] - bx, goal[1] - by)
             ahead = bot.REACH[0] + (bot.WHEEL_BACK if bot.DESIGN["wheels"] == "back" else 0.0)
-            stand = math.hypot(ahead, bot.REACH[1])                 # block ends 13 cm ahead of centre, 7 cm right
+            stand = math.hypot(ahead, bot.REACH[1])                 # block ends REACH from the centre: 13 cm ahead, in front of the shoulder
             bot.drive_to(model, data, bx + (goal[0] - bx) * (gap - stand) / gap, by + (goal[1] - by) * (gap - stand) / gap)
             bx, by, _ = bot.axle_pose(data)
             bot.turn_to(model, data, math.atan2(goal[1] - by, goal[0] - bx) + math.atan2(bot.REACH[1], ahead))
