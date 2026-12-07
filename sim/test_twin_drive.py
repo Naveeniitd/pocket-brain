@@ -27,10 +27,12 @@ bot.set_parts("prototype")
 CLEAR = 0.20                     # m to the nearest occupied cell, for starts and goals
 
 
-def scene(room_dir):
+def scene(room_dir, blocks=(), look="room.obj"):
+    """The robot (robot_v3) standing in the room copy, with loose things `blocks` (see robot_v3._blocks_xml).
+    `look`: the mesh file drawn for the room (collisions always come from room.xml's boxes)."""
     room = (room_dir / "room.xml").read_text()
     body = room[room.index("<body name=\"room\">"): room.index("</worldbody>")]
-    mesh = f'<mesh name="room" file="{(room_dir / "room.obj").resolve()}"/>'
+    mesh = f'<mesh name="room" file="{(room_dir / look).resolve()}"/>'
     orig = bot.xml
 
     def patched(blocks=(), payload=0.0):
@@ -39,14 +41,14 @@ def scene(room_dir):
         return text.replace("<worldbody>", "<worldbody>\n" + body, 1)
     bot.xml = patched
     try:
-        return bot.build()
+        return bot.build(blocks)
     finally:
         bot.xml = orig
 
 
-def free_cells(grid):
+def free_cells(grid, clear=CLEAR):
     occ, floor, cell = grid["occupied"], grid["floor"], float(grid["cell"])
-    r = int(math.ceil(CLEAR / cell))
+    r = int(math.ceil(clear / cell))
     near = np.zeros_like(occ)
     padded = np.pad(occ, r)
     for dx in range(-r, r + 1):
