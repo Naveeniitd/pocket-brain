@@ -54,7 +54,7 @@ Each layer runs at its own pace and logs its own delay.
 
 ## Results
 
-All numbers are measured on the real phone unless marked simulated.
+All numbers are measured on the real phone unless marked simulated or compiled.
 
 | What | Result |
 |---|---|
@@ -73,6 +73,7 @@ All numbers are measured on the real phone unless marked simulated.
 | Motor-board control loop with the simulated robot as its body (command frames, speed cap, reflex; modelled sensors) | 0 of 200 unsafe commands leave the desk; wheels at rest within 0.32 s of a link drop (20 of 20); requests above the 0.26 m/s cap never exceed it |
 | Bluetooth link, phone to a stand-in board on a laptop (3 runs of 60 s, real radio) | 100 % of command frames accepted; round trip median 50 ms, 95th percentile 82-85 ms; a staged 1 s silence stops the wheels |
 | Command link parser (no hardware) | 0 of 995 corrupted frames accepted; 99.5 % of 19,005 intact frames accepted |
+| Motor-board program for the ESP32 (Bluetooth LE + control loop; compile check only) | 604 kB of 1,311 kB program flash (46 %), 37 kB of 328 kB RAM (11 %) |
 | Servo bus code for the motor board (protocol test, no hardware) | 17 of 17 published reference packets reproduced byte for byte; 0 of 1500 corrupted replies accepted on an emulated bus |
 | Arm reach in simulation | 0.1-0.4 mm error inside the usable area |
 
@@ -107,6 +108,7 @@ doubled the score. Finding free space is clearly weak. Published numbers come fr
 
 - Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.
 - Motor-board firmware (reflex, servo bus, command link, control loop) is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.
+- The ESP32 program is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.
 - Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.
 - Spoken interruption (barge-in) is not supported.
 - Language can carry over from the previous turn in mixed English/Hindi conversations.
@@ -148,7 +150,7 @@ The full register of experiments, including those whose claims were not met, is 
 | `tools/` | Build and run on the phone, the laptop brain server, tests and benchmarks |
 | `sim/` | The simulated robot and its tests |
 | `cad/` | The printed frame and the whole-robot model, as code |
-| `firmware/` | Motor-board code (reflex layer, servo bus, command link, control loop) and its tests |
+| `firmware/` | Motor-board code (reflex layer, servo bus, command link, control loop) and its tests; `firmware/esp32/` builds it for the board with Bluetooth LE |
 | `docs/` | Project page, figures and videos |
 
 ## Running it
@@ -166,6 +168,12 @@ Firmware tests need only Python and a C compiler. One command runs all of them (
 
 ```bash
 tools/check.sh
+```
+
+The board program builds with [PlatformIO](https://platformio.org) (a compile check also runs on GitHub when firmware changes):
+
+```bash
+pio run -d firmware/esp32
 ```
 
 Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).

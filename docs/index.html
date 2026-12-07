@@ -276,6 +276,7 @@
   <ul>
     <li>Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.</li>
     <li>Motor-board firmware is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.</li>
+    <li>The ESP32 program (Bluetooth LE and control loop) is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.</li>
     <li>Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.</li>
     <li>Spoken interruption is not supported.</li>
     <li>Language can carry over from the previous turn in mixed English and Hindi conversations.</li>

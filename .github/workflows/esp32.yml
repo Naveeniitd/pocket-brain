@@ -1,0 +1,26 @@
+# Compiles the motor-board program for the ESP32 whenever firmware changes.
+name: esp32
+on:
+  push:
+    branches: [main]
+    paths: ['firmware/**', '.github/workflows/esp32.yml']
+  pull_request:
+    paths: ['firmware/**', '.github/workflows/esp32.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('firmware/esp32/platformio.ini') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+      - name: Compile the board program
+        run: pio run -d firmware/esp32

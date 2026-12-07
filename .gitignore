@@ -31,3 +31,6 @@ docs/COMMANDS.md
 docs/WORLD.md
 docs/product/
 docs/world/
+
+# PlatformIO build output
+.pio/
