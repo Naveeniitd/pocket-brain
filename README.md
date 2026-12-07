@@ -154,8 +154,8 @@ robot then works in that copy, and the real brains, the phone's own model and th
   commands. The laptop's gemma4:12b read each in 0.5-0.7 s and named the right thing 3 of 3 times, though it called the job
   "go to" rather than "pick". What the robot's camera would see went to the real iPhone: its own model gave a point in 5 of 6 looks
   (2.1-2.5 s), the laptop's in 6 of 6 (1.5-1.6 s), and the laptop's point, which steered the robot, was on the thing every time (the phone's points were not scored).
-  Picked 2 of 3: the green robot toy slipped out of the gripper (grip size taken from the simulator). Put down on the floor 1 of 3,
-  59 mm from its spot. One run; the same show with the previous body picked 3 of 3 ([sim/show_room_brain.py](sim/show_room_brain.py)).
+  Picked 3 of 3 (grip size taken from the simulator). Put down on the floor 2 of 3, 3 and 59 mm from the spot; the third spot was out
+  of the arm's reach. One run ([sim/show_room_brain.py](sim/show_room_brain.py)).
 
 | Room copy, measured | Result | Source |
 |---|---|---|
@@ -202,7 +202,7 @@ weight more evenly over the two wheels. Measured on the same tests (simulated ro
 | Cable crossed at 30° | 3 mm | 2 mm | worse |
 | Push of 4 N on the phone towards the front | leans 7° | tips | worse |
 | Full reverse at 0.26 m/s, arm at full reach holding 100 g | 12 of 12 upright | 0 of 12 | worse |
-| Other items nudged by the parked hand: crowded table, carry runs | 0 of 12, 0 of 10 | 3 of 12, 1 of 10 | worse |
+| Other items pushed more than 5 mm: crowded table, carry runs ([E24](docs/experiments/README.md#e24-lift-the-hand-before-a-pick)) | 0 of 12, 0 of 10 | 0 of 12, 1 of 10 | worse |
 
 Variants tried first on the room edge-case bench ([sim/test_room_edges.py](sim/test_room_edges.py); source
 [E22](docs/experiments/README.md#e22-body-design-variants-on-an-edge-case-bench-in-a-scanned-room)); baseline: the
@@ -242,9 +242,9 @@ measured field of view.
 | [Tidying four things into a row in a photographed room](docs/sim-objects-room.mp4), then a 200 g bottle | current | 1.5x |
 | [The same in the plain scene](docs/sim-objects.mp4) | current | 1.5x |
 | [Unsafe commands without and with the edge reflex](docs/sim-reflex.mp4) (stopping rule = the motor board's C code) | current | 1x |
-| [Three jobs on a small crowded table](docs/sim-small-desk.mp4): a hard case, 1 of 3 placed, the parked hand pushes another item | current | 4x |
+| [Three jobs on a small crowded table](docs/sim-small-desk.mp4): a hard case, 1 of 3 placed, another item pushed | current | 4x |
 | [Jobs in a room copied from one phone scan](docs/sim-room-tasks.mp4): place, drop, push | current | 1x |
-| [Real brains (iPhone and laptop) steer the simulated robot in the room copy](docs/sim-room-brain.mp4): 2 of 3 picked, 1 put down | current | 1x, pauses for the answers |
+| [Real brains (iPhone and laptop) steer the simulated robot in the room copy](docs/sim-room-brain.mp4): 3 of 3 picked, 2 put down | current | 1x, pauses for the answers |
 | [Look, point, pick](docs/sim-loop-v3.mp4) | previous | 1x |
 | [Head following a person](docs/sim-smart-head.mp4) | previous | 1x |
 | [Motor board's control loop: edge stop, speed cap, link drop](docs/sim-board.mp4) | previous | 1x |
@@ -260,7 +260,7 @@ left the classic renderer, middle MuJoCo's physically based renderer, right the 
 - Motor-board firmware (reflex, servo bus, command link, control loop) is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.
 - The ESP32 program is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.
 - The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, the hand is a stand-in shape, and servo and other bought-part dimensions (seller figures or estimates) are to be confirmed by measurement before fabrication.
-- The parked arm sits low at the front right while the path planner treats the body as round: in simulation it nudged other items on a crowded table (3 of 12) and in 1 of 10 carry runs. A full reverse with a load held at full reach tips the simulated robot onto its hand.
+- The parked arm sits low at the front right while the path planner treats the body as round: in simulation its fingers still touch nearby items while it drives (on a crowded table they moved at most 2.8 mm), and another item was pushed in 1 of 10 carry runs. A full reverse with a load held at full reach tips the simulated robot onto its hand.
 - Splat rendering of a scanned room reaches 24.2 dB PSNR on held-out photos, below the 25 dB target.
 - Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.
 - Spoken interruption (barge-in) is not supported.

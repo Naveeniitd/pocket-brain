@@ -14,7 +14,8 @@ as a wall 3 cm inside the edge (on the real robot: from ARKit's table plane; not
 Positions of the things are TRUE (this tests body + driving, not the vision model).
 "case": the phone weighs 234 g (iPhone 16 Pro 199 g + a 35 g MagSafe case) instead of 199 g.
 Reported per scene: jobs done of 3, other things pushed over 5 mm / knocked over / fallen
-off the table, robot fallen off, least distance of a wheel or caster to an edge.
+off the table, how far the most-moved other thing went, robot fallen off, least distance of a wheel or caster to an edge.
+`ROBOT_PICK_LIFT=0` switches off the straight lift at the start of a pick (sim/objects.py), for the comparison in E24.
 """
 import math
 import os
@@ -113,7 +114,7 @@ def one(things):
     camera = bot.PhoneCamera(model)
     bot.step(model, data, 0.5)
     start = {t["name"]: data.body(t["name"]).xpos.copy() for t in things}
-    out = {"jobs": [], "pushed": 0, "fell": 0, "off": 0, "robot_off": False, "edge": 9.0}
+    out = {"jobs": [], "pushed": 0, "fell": 0, "off": 0, "robot_off": False, "edge": 9.0, "moved": 0.0}
 
     def hook(m, d):
         out["edge"] = min(out["edge"], edge_gap(d))
@@ -178,7 +179,9 @@ def one(things):
         p = data.body(t["name"]).xpos
         off = p[2] < -0.1
         out["off"] += bool(off)
-        out["pushed"] += bool(not off and math.hypot(p[0] - start[t["name"]][0], p[1] - start[t["name"]][1]) > 0.005)
+        moved = math.hypot(p[0] - start[t["name"]][0], p[1] - start[t["name"]][1])
+        out["pushed"] += bool(not off and moved > 0.005)
+        out["moved"] = max(out["moved"], 0.0 if off else moved)
         out["fell"] += bool(not off and abs(p[2] - start[t["name"]][2]) > 0.004)
     return out
 
@@ -198,12 +201,12 @@ if __name__ == "__main__":
             if w:
                 whys.setdefault(w if "mm off" not in w else "put down more than 30 mm off", []).append(spec["kind"])
         print(f"scene {n:2d} | " + " | ".join(f"{t['kind']:12} {'ok' if not w else 'FAIL: ' + w}" for t, w in zip(things, r["jobs"]))
-              + f" | others pushed {r['pushed']} over {r['fell']} off-table {r['off']} | edge {r['edge'] * 1000:4.0f} mm | {r['time']:3.0f} s"
+              + f" | others pushed {r['pushed']} over {r['fell']} off-table {r['off']} most moved {r['moved'] * 1000:4.1f} mm | edge {r['edge'] * 1000:4.0f} mm | {r['time']:3.0f} s"
               + (" | ROBOT FELL" if r["robot_off"] else ""), flush=True)
     print(f"\nphone {bot.MASS['phone'] * 1000:.0f} g; table {100 * (TABLE[1] - TABLE[0]):.0f} x {100 * (TABLE[3] - TABLE[2]):.0f} cm; {COUNT} things {GAP * 100:.0f} cm or more apart")
     print(f"jobs done {done}/{total}; scenes with all three done {sum(1 for r in rows if len(r['jobs']) == 3 and not any(r['jobs']))}/{scenes}")
     print(f"other things: pushed {sum(r['pushed'] for r in rows)}, knocked over {sum(r['fell'] for r in rows)}, fell off the table {sum(r['off'] for r in rows)} "
-          f"(of {(COUNT - 3) * scenes}); robot fell {sum(r['robot_off'] for r in rows)}/{scenes}")
+          f"(of {(COUNT - 3) * scenes}); most moved {max(r['moved'] for r in rows) * 1000:.1f} mm; robot fell {sum(r['robot_off'] for r in rows)}/{scenes}")
     print(f"closest a wheel or caster came to an edge: {min(r['edge'] for r in rows) * 1000:.0f} mm; time per scene mean {np.mean([r['time'] for r in rows]):.0f} s")
     for w, kinds in sorted(whys.items(), key=lambda kv: -len(kv[1])):
         print(f"  {len(kinds)} x {w}: {', '.join(kinds)}")

@@ -33,6 +33,7 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 | E21 | Higher-resolution stills and a guided walk for the room splat | real phone scan + laptop | Poses 0.42 cm; splat 22.59 dB; claim not met |
 | E22 | Body design variants on an edge-case bench in a scanned room | simulation | Arm mount at 35 mm: 35 mm narrower, left wheel 6.4 -> 20 % of the weight, no case worse |
 | E23 | Narrower arm mount checked in CAD and simulation | simulation | Width 222 -> 210 mm; clearance and picks hold; still crosses 3 mm cables; desk-edge reflex 0 of 200 |
+| E24 | Lift the hand before a pick | simulation | Room show 3 of 3 picked (2 of 3 without); other counts the same; small-table items pushed 0 of 12 (3 of 12) |
 
 ## E1: Gate in front of the scene model
 
@@ -682,6 +683,32 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
     7 of 7 drives (0 of 7 without the lift).
 - **Limitations**: Simulation only; servo, motor and battery figures are seller values or estimates. The parked hand
   reaches 103-125 mm from the centre at 1-7 cm height while the path planner treats the body as round, so the robot
-  nudged 3 of 12 other items on a crowded table and in 1 of 10 carry runs (baseline 0). A full reverse with
+  nudged 3 of 12 other items on a crowded table and in 1 of 10 carry runs (baseline 0; E24 finds most of the table pushes
+  come from the swing out of the parked pose, and the lift brings them under 5 mm). A full reverse with
   a load at full reach needs a speed limit. The stress-test picks draw their spots from what each arm reaches, so the
   19 of 20 against 20 of 20 is not like for like.
+
+## E24: Lift the hand before a pick
+
+- **Question**: The parked hand rests about 2 cm above the floor at the front right. If it rises straight up to the
+  approach height before swinging towards a thing, does the swing stop knocking that thing and its neighbours, without
+  costing picks?
+- **Claim and pass line**: In the room-copy show re-run from the saved answers of the real phone and laptop, the 10.6 cm
+  tall robot toy is picked (it rises at least 20 mm). The tests that call the pick give counts no worse than E23:
+  `sim/test_objects.py`, `sim/show_twin_tasks.py`, `sim/test_carry.py` (10 runs) and `sim/test_small_desk.py` (3 scenes).
+- **Method**: One change in `sim/objects.py` (`pick_thing`): when the hand is more than 1 cm below the approach height,
+  it first rises straight up (same point over the floor, from `robot_v3.grip_point` and `arm_angles`); `ROBOT_PICK_LIFT=0`
+  switches it off for the comparison. Same commands and
+  scenes as E23; the simulator is deterministic, so each test ran once. Room show: `sim/show_room_brain.py <room> film`.
+- **Result** (simulated robot, current body):
+  - Without the lift the hand climbed at a slant through the toy's height; a finger met it 7.6 cm up and tipped it over
+    before the gripper closed (it rose 9 mm). With the lift nothing touched it before the gripper closed: picked, carried
+    back and put down 3 mm from the spot. The show picks 3 of 3 and puts down 2 of 3 (the third spot is beyond the arm's
+    reach, with and without the lift).
+  - 60 of 60 picked, carried and put down (same); room tasks: placed 1 mm from the spot, dropped item upright, block pushed
+    29.5 of 30 cm (same); carry 10 of 10 picked, 9 of 10 put down, another item pushed in 1 of 10 runs (same), planned
+    runs 1-2 s longer (mean 38 -> 40 s); small table 3 of 9 jobs (same), other items pushed more than 5 mm 0 of 12 (without the lift 3 of 12).
+  - On the same three small tables, the other items moved at most 14.3 mm without the lift and at most 2.8 mm with it
+    (`sim/test_small_desk.py 3`, line "most moved"; without the lift: `ROBOT_PICK_LIFT=0`).
+- **Limitations**: Simulation only. The path planner still treats the body as round, so the parked fingers still touch
+  nearby items while the robot drives. The carry run that pushes another item was not examined.

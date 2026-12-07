@@ -144,6 +144,13 @@ def pick_thing(model, data, spec, at=None, yaw=None):
 
     if angles(above) is None or angles(grip_z) is None:
         return False, "out of reach"
+    hx, hy, hz = bot.grip_point(data)                   # hand low (parked): straight up first, so the swing passes above the thing
+    if hz < above - 0.01 and os.environ.get("ROBOT_PICK_LIFT", "1") != "0":
+        for z in (above, above - 0.02, above - 0.04, hz + 0.05):
+            up = bot.arm_angles(hx, hy, z)
+            if up is not None:
+                bot.move_arm(model, data, up, 0.5, 0.1)
+                break
     bot.grip(model, data, bot.TRAVEL_OPEN, 0.2)
     bot.move_arm(model, data, angles(above), 1.2)
     if hasattr(bot, "aim"):                             # body B: the swing can turn the light base off the thing: turn back onto it
