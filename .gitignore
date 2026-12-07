@@ -1,0 +1,33 @@
+# heavy or downloaded: models, build output, third-party checkouts (see THIRD_PARTY.md)
+build/
+models/
+vendor/
+DerivedData/
+.venv/
+# private to this machine: run logs hold camera pictures, the local config holds the phone's ID
+logs/
+tools/config.local.sh
+.claude/settings.local.json
+# noise
+.DS_Store
+__pycache__/
+*.pyc
+xcuserdata/
+MUJOCO_LOG.TXT
+# public benchmark data, downloaded
+datasets/
+sim/assets/polyhaven/*.png
+sim/assets/polyhaven/*.ktx
+sim/assets/gso/
+# internal working notes (plans, lab log, decisions, experiment register, assistant configuration): kept locally, not published
+CLAUDE.md
+.claude/
+docs/PLAN.md
+docs/LOG.md
+docs/DECISIONS.md
+docs/EXPERIMENTS.md
+docs/RESEARCH.md
+docs/COMMANDS.md
+docs/WORLD.md
+docs/product/
+docs/world/

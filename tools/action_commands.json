@@ -1,0 +1,152 @@
+[
+ {
+  "set": "first",
+  "command": "Pick up the red box.",
+  "expected": "pick"
+ },
+ {
+  "set": "first",
+  "command": "Grab the blue box.",
+  "expected": "pick"
+ },
+ {
+  "set": "first",
+  "command": "Put it down on the blue box.",
+  "expected": "place"
+ },
+ {
+  "set": "first",
+  "command": "Drop it on the desk.",
+  "expected": "place"
+ },
+ {
+  "set": "first",
+  "command": "Go to the door.",
+  "expected": "go_to"
+ },
+ {
+  "set": "first",
+  "command": "Drive to the table.",
+  "expected": "go_to"
+ },
+ {
+  "set": "first",
+  "command": "Look around the room.",
+  "expected": "look"
+ },
+ {
+  "set": "first",
+  "command": "Look at the red box.",
+  "expected": "look"
+ },
+ {
+  "set": "first",
+  "command": "Say hello.",
+  "expected": "say"
+ },
+ {
+  "set": "first",
+  "command": "Tell me what colour the big box is.",
+  "expected": "say"
+ },
+ {
+  "set": "new",
+  "command": "Take the pen from the desk.",
+  "expected": "pick"
+ },
+ {
+  "set": "new",
+  "command": "Lift the mug.",
+  "expected": "pick"
+ },
+ {
+  "set": "new",
+  "command": "Get the coin.",
+  "expected": "pick"
+ },
+ {
+  "set": "new",
+  "command": "Fetch the small book.",
+  "expected": "pick"
+ },
+ {
+  "set": "new",
+  "command": "Set the mug on the shelf.",
+  "expected": "place"
+ },
+ {
+  "set": "new",
+  "command": "Leave the pen in the tray.",
+  "expected": "place"
+ },
+ {
+  "set": "new",
+  "command": "Release it here.",
+  "expected": "place"
+ },
+ {
+  "set": "new",
+  "command": "Lay the book on the table.",
+  "expected": "place"
+ },
+ {
+  "set": "new",
+  "command": "Move to the window.",
+  "expected": "go_to"
+ },
+ {
+  "set": "new",
+  "command": "Come over to the sofa.",
+  "expected": "go_to"
+ },
+ {
+  "set": "new",
+  "command": "Head to the kitchen.",
+  "expected": "go_to"
+ },
+ {
+  "set": "new",
+  "command": "Roll forward to the wall.",
+  "expected": "go_to"
+ },
+ {
+  "set": "new",
+  "command": "Check what is on the desk.",
+  "expected": "look"
+ },
+ {
+  "set": "new",
+  "command": "Find the mug.",
+  "expected": "look"
+ },
+ {
+  "set": "new",
+  "command": "Watch the door.",
+  "expected": "look"
+ },
+ {
+  "set": "new",
+  "command": "Scan the shelf.",
+  "expected": "look"
+ },
+ {
+  "set": "new",
+  "command": "Greet the visitor.",
+  "expected": "say"
+ },
+ {
+  "set": "new",
+  "command": "Answer: what is your name?",
+  "expected": "say"
+ },
+ {
+  "set": "new",
+  "command": "Announce that you are done.",
+  "expected": "say"
+ },
+ {
+  "set": "new",
+  "command": "Tell me a joke.",
+  "expected": "say"
+ }
+]

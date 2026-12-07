@@ -1,0 +1,17 @@
+# Runs on every push: the checks that need no phone, no Mac model and no simulator.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reflex rules (C code of the motor board, compiled with warnings as errors)
+        run: python3 firmware/reflex/test_rules.py
+      - name: Servo bus code (published example packets and a fake bus)
+        run: python3 firmware/bus/test_bus.py

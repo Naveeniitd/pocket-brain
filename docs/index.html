@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain: a pet robot that uses an iPhone as its head</title>
+<meta name="description" content="A small wheeled pet robot with one hand. Its head and brain is an iPhone 16 Pro. An open research project with measured results.">
+<style>
+  :root {
+    --desk: #eef1f4; --sheet: #ffffff; --ink: #16202b; --quiet: #5a6877; --rule: #cfd6de;
+    --screen: #000000; --glow: #6fe3ff; --link: #1f55d6; --marker: #ffd84a; --sim: #dbe7ff;
+    --round: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+    --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--desk); color: var(--ink); font: 17px/1.55 var(--text); }
+  a { color: var(--link); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+  img, video { max-width: 100%; display: block; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+  h1, h2, h3 { font-family: var(--round); letter-spacing: -.015em; margin: 0; }
+  h1 { font-size: clamp(38px, 5.6vw, 68px); line-height: 1.04; font-weight: 800; }
+  h2 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.1; font-weight: 800; max-width: 20ch; }
+  h3 { font-size: 20px; font-weight: 700; }
+  p { margin: 0; max-width: 68ch; }
+  .lede { color: var(--quiet); margin-top: 12px; }
+  mark { background: linear-gradient(transparent 55%, var(--marker) 55%); color: inherit; padding: 0 2px; }
+
+  .top { display: flex; gap: 24px; align-items: center; padding: 18px 0; font-size: 15px; }
+  .top b { font: 800 20px var(--round); margin-right: auto; }
+  .top a { color: var(--ink); text-decoration: none; }
+  .top a:hover { text-decoration: underline; }
+  .top .links { display: flex; gap: 22px; overflow-x: auto; white-space: nowrap; }
+
+  .hero { display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center; padding: 36px 0 64px; }
+  .hero p.say { font-size: 20px; margin: 22px 0; color: var(--quiet); }
+  .truth { border-left: 6px solid var(--marker); padding: 4px 0 4px 16px; font-size: 16px; }
+  .go { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+  .go a { font: 700 16px var(--round); padding: 12px 20px; border-radius: 14px; text-decoration: none; background: var(--ink); color: #fff; }
+  .go a + a { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+
+  /* the phone: the one loud thing on the page */
+  .phone { justify-self: center; width: min(300px, 78vw); aspect-ratio: 71.5 / 149.6; background: var(--screen); border-radius: 44px;
+    box-shadow: 0 0 0 7px #2a3340, 0 0 0 9px #8f9aa6, 0 40px 60px -30px rgba(22, 32, 43, .55); position: relative; overflow: hidden; }
+  .phone::before { content: ""; position: absolute; top: 14px; left: 50%; width: 30%; height: 22px; transform: translateX(-50%); background: #0c0f13; border-radius: 12px; }
+  .face { position: absolute; inset: 0; display: grid; place-items: center; }
+  .eyes { display: flex; gap: 17%; width: 72%; justify-content: center; transform: translate(var(--lx, 0px), var(--ly, 0px)); transition: transform .12s ease-out; }
+  .eye { width: 34%; aspect-ratio: 1 / 1.25; background: var(--glow); border-radius: 42%; box-shadow: 0 0 34px rgba(111, 227, 255, .55);
+    transition: border-radius .25s, transform .25s, aspect-ratio .25s, background .25s; }
+  .blink .eye { transform: scaleY(.08); }
+  .happy .eye { border-radius: 50% 50% 12% 12% / 90% 90% 10% 10%; aspect-ratio: 1 / .62; }
+  .sleepy .eye { aspect-ratio: 1 / .22; border-radius: 40%; opacity: .7; }
+  .surprised .eye { aspect-ratio: 1 / 1; border-radius: 50%; transform: scale(1.18); }
+  .curious .eye:first-child { transform: scale(.82); } .curious .eye:last-child { transform: scale(1.15) translateY(-8%); }
+  .love .eye { background: #ff7aa8; box-shadow: 0 0 34px rgba(255, 122, 168, .6); border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%; aspect-ratio: 1 / .95; }
+  .feel { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 14px; }
+  .feel button { font: 600 12.5px var(--round); color: #cfe9f2; background: #10161d; border: 1px solid #2a3642; border-radius: 999px; padding: 5px 10px; cursor: pointer; }
+  .feel button[aria-pressed="true"] { background: var(--glow); color: #00222c; border-color: var(--glow); }
+  .phone-note { text-align: center; font-size: 14px; color: var(--quiet); margin: 16px auto 0; max-width: 300px; }
+
+  section { padding: 64px 0; }
+  .sheet { background: var(--sheet); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; align-items: start; margin-top: 30px; }
+  .thirds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 30px; }
+  .thirds p { color: var(--quiet); margin-top: 8px; font-size: 16px; }
+
+  /* brain layers: a real order, so they are numbered */
+  .stack { margin-top: 30px; border-top: 2px solid var(--ink); }
+  .stack div { display: grid; grid-template-columns: 44px 150px 1fr 150px; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .stack i { font: 800 22px var(--round); font-style: normal; }
+  .stack b { font: 700 18px var(--round); }
+  .stack span { color: var(--quiet); }
+  .stack em { font-style: normal; font-size: 14.5px; text-align: right; }
+  .where-body { background: #e9ecef; } .where-phone { background: #f3fbfe; } .where-mac { background: #fff9e3; }
+  .stack div { padding-left: 12px; padding-right: 12px; }
+
+  /* results: one list, numbers highlighted like a marker on a lab sheet */
+  .results { margin-top: 30px; border-top: 2px solid var(--ink); }
+  .results div { display: grid; grid-template-columns: 190px 1fr 150px; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .results strong { font: 800 28px var(--round); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .results small { display: block; color: var(--quiet); font-size: 15px; }
+  .src { font-size: 13.5px; justify-self: end; padding: 3px 10px; border-radius: 6px; background: #e3f6e9; }
+  .src.sim { background: var(--sim); }
+
+  .bars { margin-top: 14px; }
+  .bars div { display: grid; grid-template-columns: 170px 1fr 48px; gap: 10px; align-items: center; padding: 5px 0; font-size: 15px; }
+  .bars span { height: 16px; background: #c5ced8; border-radius: 3px; display: block; }
+  .bars .us { font-weight: 700; } .bars .us span { background: var(--ink); }
+  .bars code { font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
+  table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 16px; }
+  th, td { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 600; color: var(--quiet); font-size: 14.5px; border-bottom: 2px solid var(--ink); }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  figure { margin: 0; }
+  figure img, figure video { border-radius: 10px; width: 100%; background: #dfe4ea; }
+  figcaption { font-size: 14.5px; color: var(--quiet); padding-top: 9px; max-width: 60ch; }
+  .films { display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; margin-top: 30px; }
+  .films .small { display: grid; gap: 22px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 30px; counter-reset: s; }
+  .steps figure img { aspect-ratio: 4 / 3; object-fit: cover; }
+  .steps figcaption::before { counter-increment: s; content: counter(s) ". "; font-weight: 700; color: var(--ink); }
+
+  .days { margin-top: 30px; display: grid; gap: 0; border-left: 2px solid var(--ink); }
+  .days div { padding: 0 0 26px 24px; position: relative; }
+  .days div::before { content: ""; position: absolute; left: -8px; top: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--marker); border: 2px solid var(--ink); }
+  .days b { font: 700 18px var(--round); display: block; }
+  .days p { color: var(--quiet); font-size: 16px; }
+  .broken { background: var(--ink); color: #fff; }
+  .broken .lede { color: #b8c4d0; }
+  .broken ul { margin: 28px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 44px; }
+  .broken li { padding: 12px 0; border-top: 1px solid #3a4756; break-inside: avoid; }
+  footer { padding: 44px 0 70px; color: var(--quiet); font-size: 15px; }
+  footer p + p { margin-top: 8px; }
+
+  @media (max-width: 860px) {
+    .hero, .pair, .films, .thirds { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .stack div { grid-template-columns: 34px 1fr; } .stack span, .stack em { grid-column: 2; text-align: left; }
+    .results div { grid-template-columns: 1fr; gap: 4px; } .src { justify-self: start; }
+    .broken ul { columns: 1; } .top .links a:not(:last-child) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .eyes, .eye { transition: none; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<div class="wrap top"><b>Pocket Brain</b>
+  <div class="links"><a href="#brain">Brain</a><a href="#numbers">Numbers</a><a href="#experiments">Experiments</a><a href="#sim">Simulator</a>
+    <a href="#body">Body</a><a href="#broken">Limitations</a><a href="https://github.com/Naveeniitd/pocket-brain">GitHub</a></div></div>
+
+<header class="wrap hero">
+  <div>
+    <h1>A pet robot that uses an iPhone as its head.</h1>
+    <p class="say">A small wheeled body with one hand. The phone is its face, eyes, ears, voice and fast brain. A laptop on the same
+      Wi-Fi is its slow brain. It talks in English and Hindi, shows feelings, looks at its person and uses its hand.</p>
+    <p class="truth"><b>Status.</b> The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and validated in simulation. Hardware integration is in progress.</p>
+    <div class="go"><a href="https://github.com/Naveeniitd/pocket-brain">Read the code</a><a href="#sim">Watch it in the simulator</a></div>
+  </div>
+  <div>
+    <div class="phone" id="phone" aria-label="A drawing of the pet's face on a phone. The eyes follow your pointer.">
+      <div class="face"><div class="eyes" id="eyes"><div class="eye"></div><div class="eye"></div></div></div>
+      <div class="feel" id="feel">
+        <button aria-pressed="true" data-f="">calm</button><button aria-pressed="false" data-f="happy">happy</button>
+        <button aria-pressed="false" data-f="curious">curious</button><button aria-pressed="false" data-f="surprised">surprised</button>
+        <button aria-pressed="false" data-f="love">love</button><button aria-pressed="false" data-f="sleepy">sleepy</button></div>
+    </div>
+    <p class="phone-note">Move your pointer: it looks at you. This is a drawing for this page; the faces the real app shows are further down.</p>
+  </div>
+</header>
+
+<section class="sheet"><div class="wrap">
+  <h2>Three questions this project works on</h2>
+  <div class="thirds">
+    <div><h3>How far can a phone go as a robot's brain?</h3><p>A phone already has two good cameras, LiDAR, position tracking, microphones,
+      a speaker, a screen and a chip that runs neural networks. What stays on it, and what moves to a bigger computer nearby?</p></div>
+    <div><h3>Can the brain be built in layers, like an animal's?</h3><p>Small, fast, always-on parts wake the slow, clever parts only when
+      needed. Does that save time, heat and battery without missing anything?</p></div>
+    <div><h3>Can it feel alive?</h3><p>Answering before you finish your sentence, reacting with its face in under half a second, knowing
+      when you have stopped talking.</p></div>
+  </div>
+</div></section>
+
+<section id="brain"><div class="wrap">
+  <h2>The brain, in seven layers</h2>
+  <p class="lede">Each layer runs at its own pace and logs its own delay. Layer 0 must keep the robot safe with the phone's models and the laptop switched off.</p>
+  <div class="stack">
+    <div class="where-body"><i>0</i><b>Reflex</b><span>A fixed loop, no model: too close means stop; motor limits</span><em>motor board, under 20 ms</em></div>
+    <div class="where-phone"><i>1</i><b>Senses</b><span>Small models: face, end of a spoken turn, depth, own motion</span><em>phone, 10 to 60 times a second</em></div>
+    <div class="where-phone"><i>2</i><b>Gate</b><span>A cheap check that wakes the bigger layers only when something changed</span><em>phone</em></div>
+    <div class="where-phone"><i>3</i><b>Fast mind</b><span>Face reaction, short fallback answer, small vision model</span><em>phone, 0.2 to 1 s</em></div>
+    <div class="where-mac"><i>4</i><b>Slow mind</b><span>One model that talks and sees, one camera picture per question</span><em>laptop, 1 to 3 s</em></div>
+    <div class="where-body"><i>5</i><b>Skill</b><span>LiDAR turns a point in the picture into a 3D position; arm maths moves there</span><em>arm and wheels</em></div>
+    <div class="where-phone"><i>6</i><b>Memory</b><span>Dated notes about its person; a map of where things are</span><em>phone</em></div>
+  </div>
+</div></section>
+
+<section class="sheet" id="numbers"><div class="wrap">
+  <h2>Results</h2>
+  <p class="lede">Measured on the real phone unless marked otherwise.</p>
+  <div class="results">
+    <div><strong><mark>1.6 to 1.8 s</mark></strong><p>From your last word to its first sound<small>Talking, end to end, with the laptop brain over Wi-Fi.</small></p><span class="src">real phone</span></div>
+    <div><strong><mark>0.4 to 0.5 s</mark></strong><p>Its face reacts before its words<small>The feeling is known about half a second after the question.</small></p><span class="src">real phone</span></div>
+    <div><strong><mark>7 of 7</mark></strong><p>Knows when you have finished speaking<small>Finished sentences ended in 0.36 to 0.86 s. Unfinished ones were kept open 4 of 5 times.</small></p><span class="src">real phone</span></div>
+    <div><strong><mark>2.0 to 3.4 s</mark></strong><p>Answers a question about what is in front of it<small>One 448 px camera picture goes with the question. The answers matched the pictures.</small></p><span class="src">real phone</span></div>
+    <div><strong><mark>16 of 17</mark></strong><p>Turns ended correctly in a real conversation<small>Median 2.07 s to first sound across 17 turns.</small></p><span class="src">real phone</span></div>
+    <div><strong><mark>28 ms</mark></strong><p>What the phone-to-laptop link costs<small>Median added delay over Wi-Fi.</small></p><span class="src">real phone</span></div>
+    <div><strong><mark>9 of 10</mark></strong><p>The phone points, the arm picks<small>The real phone films the simulator on a screen and points. The simulated arm picks.</small></p><span class="src sim">real phone, simulated arm</span></div>
+    <div><strong><mark>12 of 12</mark></strong><p>Points at the thing you name, seen from its own low view<small>Simulator pictures of scanned real things, both the phone's model and the laptop's. With plain shapes instead it was 5 and 6 of 12.</small></p><span class="src sim">real phone, simulated scene</span></div>
+    <div><strong><mark>0 of 200</mark></strong><p>Drives off the desk, with the edge reflex<small>200 unsafe commands on a simulated desk: 174 leave the desk without the reflex, 0 with four look-down sensors. The rule is the motor board's C code; the sensors are modelled.</small></p><span class="src sim">simulated</span></div>
+    <div><strong><mark>17 of 17</mark></strong><p>Servo messages match the published examples<small>The motor board's servo code reproduces the published reference packets byte for byte and accepts 0 of 1500 corrupted replies on an emulated bus.</small></p><span class="src sim">protocol test</span></div>
+    <div><strong><mark>0.1 to 0.4 mm</mark></strong><p>Arm reach error<small>Inside the usable area.</small></p><span class="src sim">simulated</span></div>
+  </div>
+  <div class="pair">
+    <figure><img src="pet-faces.png" alt="The faces the app shows" loading="lazy" style="max-height:560px;object-fit:contain">
+      <figcaption>The faces the real app shows. The model picks the feeling with every answer.</figcaption></figure>
+    <div><h3>How the numbers are made</h3>
+      <p class="lede">The phone is propped in front of the laptop's screen. Tests show their own scenes full-screen, so the camera sees
+        known content, and the app writes one line of data per event.</p>
+      <p class="lede">Each experiment is specified before it runs: the claim, the result that would falsify it, and the baseline. Benchmarks use public datasets; simulated results are labelled.</p></div>
+  </div>
+</div></section>
+
+<section id="experiments"><div class="wrap">
+  <h2>Pointing at things, on a public benchmark</h2>
+  <p class="lede">The slow brain must point at things for the hand. Measured on RefSpatial-Bench, 100 questions per set, one run. The score
+    is the share of answered points inside the hand-made mask. Other models' numbers are the ones published on the dataset card, not re-measured here.</p>
+  <div class="pair">
+    <div><h3>Point at a named thing</h3><div class="bars">
+      <div class="us">gemma4:12b on a MacBook (ours)<span style="width:56%"></span><code>56.0</code></div>
+      <div>RoboRefer-8B<span style="width:52%"></span><code>52.0</code></div>
+      <div>Gemini-2.5-Pro<span style="width:47%"></span><code>47.0</code></div>
+      <div>RoboPoint<span style="width:22.9%"></span><code>22.9</code></div></div>
+      <p class="lede">Our 95 % interval is 47 to 66. Asked in the dataset's default wording the same model scored 25.5. Asking in the format it was trained on doubled the score.</p></div>
+    <div><h3>Point at free space</h3><div class="bars">
+      <div>RoboRefer-8B<span style="width:53%"></span><code>53.0</code></div>
+      <div>Gemini-2.5-Pro<span style="width:24.2%"></span><code>24.2</code></div>
+      <div class="us">gemma4:12b on a MacBook (ours)<span style="width:14%"></span><code>14.0</code></div>
+      <div>RoboPoint<span style="width:9.3%"></span><code>9.3</code></div></div>
+      <p class="lede">Our 95 % interval is 8 to 21. Finding free space is clearly weak.</p></div>
+  </div>
+  <h2 style="margin-top:64px">Choosing the slow brain</h2>
+  <p class="lede">The same 23 lines (English, Hindi, mixed, facts, memory, commands) and the same pictures on a 24 GB MacBook. One run per
+    model and a word-match scorer: good enough to choose, not a benchmark.</p>
+  <table>
+    <tr><th>Model</th><th>Right answers</th><th>Hindi written in Hindi script</th><th>First sentence</th><th>Fits in memory</th></tr>
+    <tr><td><mark><b>gemma4:12b</b>, kept</mark></td><td class="n">13 of 16</td><td class="n">8 of 8</td><td class="n">534 ms</td><td>yes</td></tr>
+    <tr><td>gemma4:26b</td><td class="n">15 of 16</td><td class="n">8 of 8</td><td class="n">647 ms</td><td>no, 10 GB pushed to disk</td></tr>
+    <tr><td>qwen3.5:9b</td><td class="n">14 of 16</td><td class="n">0 of 8</td><td class="n">427 ms</td><td>yes</td></tr>
+  </table>
+</div></section>
+
+<section class="sheet" id="sim"><div class="wrap">
+  <h2>The body exists in simulation first</h2>
+  <p class="lede">The robot is modelled in MuJoCo with real part weights, the same solids as the CAD, and a camera with the phone's measured field of view, so the design is validated before fabrication. Everything in this section is simulated.</p>
+  <div class="films">
+    <figure><video controls preload="none" poster="sim-objects-room.jpg" src="sim-objects-room.mp4"></video>
+      <figcaption>Tidying everyday things into a row, in a photographed room with an oak desk. Then a 200 g bottle that is too heavy: it slips, and the caption says so.</figcaption></figure>
+    <div class="small">
+      <figure><video controls preload="none" poster="sim-loop-v3.png" src="sim-loop-v3.mp4"></video><figcaption>Look, point, pick.</figcaption></figure>
+      <figure><video controls preload="none" poster="sim-smart-head.png" src="sim-smart-head.mp4"></video><figcaption>The head following a person.</figcaption></figure>
+      <figure><video controls preload="none" poster="sim-reflex.jpg" src="sim-reflex.mp4"></video><figcaption>The same commands without and with the edge reflex.</figcaption></figure>
+    </div>
+  </div>
+  <figure style="margin-top:30px"><img src="sim-render-compare.png" alt="Old renderer, new renderer, new renderer in a photographed room" loading="lazy">
+    <figcaption>Making the simulator look like a real room. Left: the old renderer. Middle: MuJoCo's physically based renderer. Right: the
+      same scene lit by a photo of a real room, with an oak surface. The top row is what the phone's camera sees. The things on the desk
+      are still plain shapes.</figcaption></figure>
+</div></section>
+
+<section id="body"><div class="wrap">
+  <h2>From sketch to design</h2>
+  <p class="lede">The robot is 220 x 208 x 269 mm: two driven wheels, a head that turns and nods, one arm. Sizes live in one file of code and
+    the simulator carries the same solids, so clearance and stability are tested before fabrication.</p>
+  <div class="steps">
+    <figure><img src="user-sketch-1.jpg" alt="First sketch" loading="lazy"><figcaption>The first sketch.</figcaption></figure>
+    <figure><img src="concept-v2.png" alt="An early concept" loading="lazy"><figcaption>An early concept.</figcaption></figure>
+    <figure><img src="concept-v3.png" alt="The concept that was kept" loading="lazy"><figcaption>The concept that was kept.</figcaption></figure>
+    <figure><img src="frame-parts.png" alt="The printed frame" loading="lazy"><figcaption>The printed frame: 8 parts, written as code.</figcaption></figure>
+  </div>
+  <figure style="margin-top:30px"><img src="robot-3d.png" alt="The robot design" loading="lazy">
+    <figcaption>The full design with its components.</figcaption></figure>
+  <div class="pair">
+    <figure><img src="sim-stress.png" alt="Stress tests" loading="lazy"><figcaption>Stress tests in simulation: braking, a slope, a bump, the desk edge, a shove.</figcaption></figure>
+    <div><h3>Design rules</h3><p class="lede">One source of truth for every dimension. Margins are stated as numbers: torque, tip-over, clearance. The reflex layer keeps the robot safe without the phone or the laptop.</p></div>
+  </div>
+</div></section>
+
+<section class="broken" id="broken"><div class="wrap">
+  <h2>Scope and limitations</h2>
+  <ul>
+    <li>Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.</li>
+    <li>Motor-board firmware is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.</li>
+    <li>Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.</li>
+    <li>Spoken interruption is not supported.</li>
+    <li>Language can carry over from the previous turn in mixed English and Hindi conversations.</li>
+  </ul>
+</div></section>
+
+<footer class="wrap">
+  <p>Released under the MIT License. Third-party code, models and pictures are listed in <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
+</footer>
+
+<script>
+  // The drawn face: eyes follow the pointer, blink now and then, and take the feeling you pick.
+  const phone = document.getElementById("phone"), eyes = document.getElementById("eyes"), feel = document.getElementById("feel");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let feeling = "";
+  addEventListener("pointermove", e => {
+    if (still) return;
+    const r = phone.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy) || 1, reach = Math.min(1, d / 400);
+    eyes.style.setProperty("--lx", (dx / d * reach * 26).toFixed(1) + "px");
+    eyes.style.setProperty("--ly", (dy / d * reach * 34).toFixed(1) + "px");
+  });
+  feel.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    feeling = b.dataset.f;
+    eyes.className = "eyes " + feeling;
+    feel.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  });
+  if (!still) setInterval(() => {
+    if (feeling === "sleepy") return;
+    eyes.classList.add("blink");
+    setTimeout(() => eyes.classList.remove("blink"), 130);
+  }, 3600);
+</script>
+</body>
+</html>

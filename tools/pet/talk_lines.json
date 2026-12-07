@@ -1,0 +1,18 @@
+[
+ {"line": "Hello! Who are you?", "job": "chat", "has": ["bolt"]},
+ {"line": "What is the capital of France?", "job": "chat", "has": ["paris"]},
+ {"line": "What is two plus three?", "job": "chat", "has": ["five"]},
+ {"line": "What colour is a banana?", "job": "chat", "has": ["yellow"]},
+ {"line": "Which day comes after Monday?", "job": "chat", "has": ["tuesday"]},
+ {"line": "What is the capital of India?", "job": "chat", "has": ["delhi"]},
+ {"line": "Pick up the red block.", "job": "pick", "has": ["red block"]},
+ {"line": "Can you grab the pen for me?", "job": "pick", "has": ["pen"]},
+ {"line": "Put it in the blue box.", "job": "place", "has": ["blue box"]},
+ {"line": "Go to the keyboard.", "job": "go_to", "has": ["keyboard"]},
+ {"line": "Look at the coffee mug.", "job": "look", "has": ["mug"]},
+ {"line": "Where is my eraser? Find it.", "job": "look", "has": ["eraser"]},
+ {"line": "I had a really bad day today.", "job": "chat"},
+ {"line": "You are the cutest robot ever.", "job": "chat"},
+ {"line": "I love picking flowers in the garden.", "job": "chat"},
+ {"line": "Do you like when I look at you?", "job": "chat"}
+]
