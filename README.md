@@ -8,7 +8,9 @@ A small wheeled body with one hand. The phone is its face, eyes, ears, voice and
 Wi-Fi is its slow brain; a small ESP32 board drives the motors. It talks (English and Hindi), shows feelings, looks
 at its person, remembers them between days, and uses its hand.
 
-![The robot design](docs/robot-3d.png)
+[![The robot design](docs/robot-3d.png)](https://naveeniitd.github.io/pocket-brain/viewer/)
+
+**Interactive 3D model: https://naveeniitd.github.io/pocket-brain/viewer/** (turn it, move the joints, hide part groups)
 
 > **Status.** The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and validated in
 > simulation; results from simulation are marked as such. Hardware integration is in progress.
@@ -111,7 +113,7 @@ doubled the score. Finding free space is clearly weak. Published numbers come fr
 - Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.
 - Motor-board firmware (reflex, servo bus, command link, control loop) is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.
 - The ESP32 program is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.
-- The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, and servo dimensions are to be confirmed by measurement before fabrication.
+- The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, the hand is a stand-in shape, and servo and other bought-part dimensions (seller figures or estimates) are to be confirmed by measurement before fabrication.
 - The parked arm sits low at the front right while the path planner treats the body as round: in simulation it nudged 3 of 12 other items on a crowded table. A full reverse with a load held at full reach tips the simulated robot onto its hand.
 - Splat rendering of a scanned room reaches 24.2 dB PSNR on held-out photos, below the 25 dB target.
 - Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.
@@ -127,6 +129,9 @@ simulator carries the same solids, so clearance and stability are tested before 
 - Simulator (MuJoCo): [sim/robot_v3.py](sim/robot_v3.py); stress tests (brake, slope, bump, desk edge, shove):
   [sim/test_stress.py](sim/test_stress.py)
 - Printed frame, 8 parts, as code: [cad/](cad/), output in [cad/out/](cad/out/)
+- Interactive 3D model in the browser: [docs/viewer/](https://naveeniitd.github.io/pocket-brain/viewer/), made by
+  [cad/show_viewer.py](cad/show_viewer.py) from the CAD parts and the simulator's joints and poses;
+  [cad/test_viewer_data.py](cad/test_viewer_data.py) checks it against the simulator on every push
 - Videos: [fetch and carry in a photographed room](docs/sim-objects-room.mp4), [the same in the plain scene](docs/sim-objects.mp4), [small crowded table](docs/sim-small-desk.mp4),
   [vision loop](docs/sim-loop-v3.mp4), [head following a person](docs/sim-smart-head.mp4)
 
@@ -156,7 +161,7 @@ The full register of experiments, including those whose claims were not met, is 
 | `sim/` | The simulated robot and its tests |
 | `cad/` | The printed frame and the whole-robot model, as code |
 | `firmware/` | Motor-board code (reflex layer, servo bus, command link, control loop) and its tests; `firmware/esp32/` builds it for the board with Bluetooth LE |
-| `docs/` | Project page, figures and videos |
+| `docs/` | Project page, figures, videos and the interactive 3D model (`docs/viewer/`) |
 
 ## Running it
 

@@ -265,8 +265,9 @@
     <figure><img src="concept-v3.png" alt="The concept that was kept" loading="lazy"><figcaption>The concept that was kept.</figcaption></figure>
     <figure><img src="frame-parts.png" alt="The printed frame" loading="lazy"><figcaption>The printed frame: 8 parts, written as code.</figcaption></figure>
   </div>
-  <figure style="margin-top:30px"><img src="robot-3d.png" alt="The robot design" loading="lazy">
-    <figcaption>The full design with its components.</figcaption></figure>
+  <figure style="margin-top:30px"><a href="viewer/"><img src="robot-3d.png" alt="The robot design; opens the interactive 3D model" loading="lazy"></a>
+    <figcaption>The full design with its components. <a href="viewer/">Open it in 3D</a>: turn it, move the head and arm, hide part
+      groups to look inside.</figcaption></figure>
   <div class="pair">
     <figure><img src="sim-stress.png" alt="Stress tests" loading="lazy"><figcaption>Stress tests in simulation: braking, a slope, a bump, the desk edge, a shove.</figcaption></figure>
     <div><h3>Design rules</h3><p class="lede">One source of truth for every dimension. Margins are stated as numbers: torque, tip-over, clearance. The reflex layer keeps the robot safe without the phone or the laptop.</p></div>
@@ -280,6 +281,8 @@
     <li>Splat rendering of a scanned room reaches 24.2 dB PSNR on held-out photos, below the 25 dB target.</li>
     <li>Motor-board firmware is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.</li>
     <li>The ESP32 program (Bluetooth LE and control loop) is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.</li>
+    <li>The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, the hand is a stand-in shape, and servo and other bought-part dimensions (seller figures or estimates) are to be confirmed by measurement before fabrication.</li>
+    <li>The parked arm sits low at the front right while the path planner treats the body as round: in simulation it nudged 3 of 12 other items on a crowded table. A full reverse with a load held at full reach tips the simulated robot onto its hand.</li>
     <li>Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.</li>
     <li>Spoken interruption is not supported.</li>
     <li>Language can carry over from the previous turn in mixed English and Hindi conversations.</li>

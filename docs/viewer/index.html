@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot body in 3D</title>
+<meta name="claude:search" content="An interactive 3D model of a small wheeled pet robot whose head is a phone, built from its CAD parts. Turn and zoom the model, move the head and arm joints with sliders or pose buttons, hide part groups to see inside, and tap a part to name it. Looks like a CAD viewer on a light bench with a deep green header.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: precise, calm, an engineer's bench sheet.
+   IDEA: a CAD review sheet with the live model standing on the bench.
+   PICTURE: the 3D model itself, large, first; joints move it like the simulator does.
+   COLOUR and TYPE: deep green header #00463c, white, lime-white bench #e6f5c8, coral #ff6f59 for the picked part; Inter Tight 700 + Inter.
+   LAYOUT: modest title row; model left, controls right on wide screens; stacked title, model, controls on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1714);--ink:light-dark(#10211c,#e8efe9);--muted:light-dark(#4d615a,#a9bbb3);
+  --green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--line:light-dark(#d6e2dc,#24362f);--bench:light-dark(#eef6e2,#13221d);--chip:light-dark(#f3f8ef,#18291f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--green);color:#fff;padding:18px max(4vw,16px) 16px}
+h1{font:700 clamp(26px,3.4vw,40px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--lime);max-width:70ch;font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;border-bottom:1px solid var(--line)}
+.stage{position:relative;min-height:max(380px,min(72vh,720px));background:var(--bench)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+.hud{position:absolute;left:14px;bottom:12px;right:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;pointer-events:none}
+.tag{background:color-mix(in srgb,var(--bg) 88%,transparent);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.tag b{font-weight:600}
+.views{position:absolute;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.load{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--muted)}
+aside{user-select:none;-webkit-user-select:none;padding:16px 18px 22px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:18px}
+h2{font:600 15px/1.2 Inter,sans-serif;margin:0 0 8px;color:var(--muted)}
+button{font:500 14px Inter,sans-serif;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--green)}button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.poses{display:flex;flex-wrap:wrap;gap:6px}
+.joint{display:grid;grid-template-columns:7.2em minmax(0,1fr) 4.2em;align-items:center;gap:8px;min-height:34px;font-size:14px}
+.joint output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--green);height:28px}
+.groups label{display:flex;align-items:center;gap:10px;min-height:34px;font-size:14px;cursor:pointer}
+.groups input{width:18px;height:18px;accent-color:var(--green)}
+.sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.2)}
+.note{font-size:13px;color:var(--muted);margin:0}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}.stage{height:62vh;min-height:340px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>The robot's body, as designed</h1>
+  <p>Every part of the design, moved by the simulator's own joints. Drag to turn, pinch or scroll to zoom, tap a part to name it.</p>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <div class="load" id="load">Loading the parts…</div>
+    <div class="views" id="views"></div>
+    <div class="hud"><span class="tag" id="size">Size: —</span><span class="tag" id="picked">Tap a part to name it</span></div>
+  </div>
+  <aside>
+    <section><h2>Poses</h2><div class="poses" id="poses"></div></section>
+    <section><h2>Joints</h2><div id="joints"></div></section>
+    <section class="groups"><h2>Parts</h2><div id="groups"></div>
+      <label><input type="checkbox" id="xray" checked> See through the printed frame</label></section>
+    <p class="note">The design is tested in simulation; hardware validation is pending. The hand is a stand-in shape, and some bought-part sizes are seller figures or estimates.</p>
+    <p class="note"><a href="https://naveeniitd.github.io/pocket-brain/">Project page</a> · <a href="https://github.com/Naveeniitd/pocket-brain">Code</a></p>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const NAMES = {plate_low:"Lower plate",plate_top:"Top plate",arm_servo_strap:"Arm-servo strap",head_yoke:"Head yoke",head_cradle:"Phone cradle",
+  shoulder_bracket:"Shoulder bracket",upper_arm:"Upper arm",forearm:"Forearm",servo_armturn:"Arm-turn servo",servo_lift:"Shoulder-lift servo",
+  servo_elbow:"Elbow servo",servo_wrist:"Wrist servo",servo_headturn:"Head-turn servo",servo_nod:"Head-nod servo",servo_gripturn:"Gripper-turn servo",
+  servo_gripper:"Gripper servo",phone:"iPhone 16 Pro",battery:"Battery",board:"Driver board (ESP32)",motor_l:"Left wheel motor",motor_r:"Right wheel motor",
+  wheel_l:"Left wheel",wheel_r:"Right wheel",caster_0:"Ball caster, left",caster_1:"Ball caster, right",converter_5v:"5 V converter",
+  switch_board:"Sensor switch board",capacitor:"Capacitor",hand_block:"Hand (stand-in)",finger_l:"Finger (stand-in)",finger_r:"Finger (stand-in)"};
+const nice = n => NAMES[n] || (/^post_/.test(n) ? "Standoff" : /^edge_sensor/.test(n) ? "Edge sensor (looks down)" : n.replace(/_/g," "));
+const stage = document.getElementById("stage"), load = document.getElementById("load");
+const renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 5, 5000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0,120,0); controls.minDistance = 180; controls.maxDistance = 1600;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a80, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(260,520,320); sun.castShadow = true;
+Object.assign(sun.shadow.camera,{left:-320,right:320,top:320,bottom:-320,near:50,far:1400}); sun.shadow.mapSize.set(2048,2048); sun.shadow.bias = -0.0004;
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(900,64), new THREE.MeshStandardMaterial({color:0xe6f5c8,roughness:1}));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(1000, 50, 0x9fb79a, 0xc4d6b8); grid.position.y = 0.2; scene.add(grid);
+const root = new THREE.Group(); root.rotation.x = -Math.PI/2; scene.add(root);        // robot frame: x ahead, y left, z up (mm)
+const VIEWS = {"Front right":[420,300,420],"Front":[620,170,0],"Side":[0,170,-620],"Top":[1,760,0]};
+const views = document.getElementById("views");
+const setView = k => { const p = VIEWS[k]; camera.position.set(...p); controls.target.set(0,120,0); controls.update(); };
+views.innerHTML = Object.keys(VIEWS).map(k => `<button type="button" data-v="${k}">${k}</button>`).join("");
+views.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); });
+setView("Front right");
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w,h,false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+const bodies = {}, jointsOf = {}, meshes = [];
+let q = {}, D = null, anim = null;
+function applyJoints(){
+  for (const [name, g] of Object.entries(bodies)) {
+    g.joint.position.set(0,0,0); g.joint.quaternion.identity();
+    for (const j of jointsOf[name]) {
+      const v = j.name.startsWith("finger_") ? (q.grip || 0) : (q[j.name] || 0);          // rad or m
+      const ax = new THREE.Vector3(...j.axis);
+      if (j.kind === "hinge") g.joint.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, v));
+      else g.joint.position.addScaledVector(ax, v * 1000);
+    }
+  }
+  const box = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  for (const m of meshes) if (m.visible && m.userData.solid) box.expandByObject(m);
+  document.getElementById("size").innerHTML = box.isEmpty() ? "Size: —" :
+    `Size now: <b>${Math.round(box.max.x-box.min.x)} × ${Math.round(box.max.z-box.min.z)} × ${Math.round(box.max.y)} mm</b> (long × wide × tall)`;
+}
+function syncSliders(){ for (const el of document.querySelectorAll("#joints input")) { el.value = q[el.id.slice(2)]; show(el); } }
+function show(el){ const n = el.id.slice(2), v = +el.value, out = el.nextElementSibling;
+  out.textContent = n === "grip" ? `${Math.round(v*2000)} mm` : `${Math.round(v*180/Math.PI)}°`; }
+function goPose(name){
+  for (const b of document.querySelectorAll("#poses button")) b.setAttribute("aria-pressed", b.dataset.p === name);
+  const from = {...q}, to = {...D.poses[name]};
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { q = to; applyJoints(); syncSliders(); return; }
+  anim = {from, to, t0: performance.now(), ms: 900};
+}
+function build(data){
+  D = data;
+  for (const b of data.tree) {
+    const frame = new THREE.Group(), joint = new THREE.Group();
+    frame.position.set(...b.pos); frame.quaternion.set(b.quat[1], b.quat[2], b.quat[3], b.quat[0]); frame.add(joint);
+    bodies[b.name] = {frame, joint}; jointsOf[b.name] = b.joints;
+    (b.parent === "world" ? root : bodies[b.parent].joint).add(frame);
+  }
+  for (const p of data.parts) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(bytes(p.v)), 3));
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(bytes(p.i)), 1));
+    const flat = geo.toNonIndexed(); flat.computeVertexNormals();
+    const see = p.rgba[3] < 1;
+    const mat = new THREE.MeshStandardMaterial({color:new THREE.Color(p.rgba[0],p.rgba[1],p.rgba[2]),roughness:p.group === "phone" ? 0.35 : 0.6,
+      metalness:0.05,transparent:see,opacity:see ? 0.5 : 1,depthWrite:!see,side:THREE.DoubleSide});
+    const m = new THREE.Mesh(flat, mat);
+    m.castShadow = !see; m.receiveShadow = true; m.userData = {name:p.name, group:p.group, see, solid:true};
+    if (p.group === "printed") m.add(new THREE.LineSegments(new THREE.EdgesGeometry(flat, 25), new THREE.LineBasicMaterial({color:0x5f7a70,transparent:true,opacity:0.55})));
+    (bodies[p.body] || bodies.base).joint.add(m); meshes.push(m);
+  }
+  document.getElementById("poses").innerHTML = Object.keys(data.poses).map(k => `<button type="button" data-p="${k}" aria-pressed="false">${k}</button>`).join("");
+  const range = n => { if (n === "grip") return data.grip_range; for (const b of data.tree) for (const j of b.joints) if (j.name === n) return j.range; return [-1,1]; };
+  document.getElementById("joints").innerHTML = data.joints.map(j => { const [lo, hi] = range(j.name);
+    return `<label class="joint"><span>${j.label}</span><input type="range" id="j-${j.name}" min="${lo}" max="${hi}" step="0.005"><output></output></label>`; }).join("");
+  document.getElementById("groups").innerHTML = data.groups.map(g => { const c = g.rgba.slice(0,3).map(x => Math.round(x*255)).join(",");
+    return `<label><input type="checkbox" data-g="${g.key}" checked><span class="sw" style="background:rgb(${c})"></span>${g.label}</label>`; }).join("");
+  q = {...data.poses[data.start]};
+  for (const b of document.querySelectorAll("#poses button")) b.setAttribute("aria-pressed", b.dataset.p === data.start);
+  applyJoints(); syncSliders(); load.remove();
+}
+document.getElementById("poses").addEventListener("click", e => { const b = e.target.closest("button"); if (b) goPose(b.dataset.p); });
+document.getElementById("joints").addEventListener("input", e => { const el = e.target; anim = null; q[el.id.slice(2)] = +el.value; show(el); applyJoints();
+  for (const b of document.querySelectorAll("#poses button")) b.setAttribute("aria-pressed", "false"); });
+document.getElementById("groups").addEventListener("change", e => { const g = e.target.dataset.g; if (!g) return;
+  for (const m of meshes) if (m.userData.group === g) m.visible = e.target.checked; applyJoints(); });
+document.getElementById("xray").addEventListener("change", e => { for (const m of meshes) if (m.userData.see) {
+  m.material.transparent = e.target.checked; m.material.opacity = e.target.checked ? 0.5 : 1; m.material.depthWrite = !e.target.checked;
+  m.castShadow = !e.target.checked; m.material.needsUpdate = true; } });
+let down = null, picked = null;
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 6) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1, -((e.clientY-r.top)/r.height)*2+1); ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(meshes.filter(m => m.visible), false);
+  const hit = (hits.find(h => !h.object.userData.see) || hits[0] || {}).object;
+  if (picked) picked.material.emissive.setHex(0x000000);
+  picked = hit || null; const tag = document.getElementById("picked");
+  if (picked) { picked.material.emissive.setHex(0xff6f59); picked.material.emissiveIntensity = 0.55;
+    const g = D.groups.find(x => x.key === picked.userData.group); tag.textContent = `${nice(picked.userData.name)} · ${g ? g.label : ""}`; }
+  else tag.textContent = "Tap a part to name it";
+});
+const ease = t => t < .5 ? 2*t*t : 1 - (-2*t+2)**2/2;
+renderer.setAnimationLoop(now => {
+  if (anim) { const t = Math.min(1, (now - anim.t0) / anim.ms), k = ease(t);
+    for (const n of Object.keys(anim.to)) q[n] = (anim.from[n] ?? anim.to[n]) + (anim.to[n] - (anim.from[n] ?? anim.to[n])) * k;
+    applyJoints(); if (t >= 1) { anim = null; syncSliders(); } }
+  controls.update(); renderer.render(scene, camera);
+});
+(async () => {
+  try {
+    const res = await fetch("robot.json"); if (!res.ok) throw new Error(`robot.json returned HTTP ${res.status}`); const reader = res.body.getReader(); const chunks = []; let got = 0;
+    for (;;) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); got += value.length;
+      load.textContent = `Loading the parts… ${(got/1e6).toFixed(1)} MB`; }
+    const all = new Uint8Array(got); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+    build(JSON.parse(new TextDecoder().decode(all)));
+  } catch (err) { load.textContent = "The model could not be loaded: " + err.message; }
+})();
+}
+</script>
+</body>
+</html>

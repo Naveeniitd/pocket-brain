@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""The whole robot as a 3D model at real sizes (mm), every part coloured by where it is bought.
+"""The whole robot as a 3D model at real sizes (mm), every part coloured by kind.
 
   .venv/bin/python cad/show_assembly.py          -> docs/robot-3d.png (three views), docs/robot-bench.png
-                                                   (the three carts laid on the desk), cad/out/robot_assembly.step
+                                                   (the bought parts laid out on a desk), cad/out/robot_assembly.step
   .venv/bin/mjpython cad/show_assembly.py live   -> a window: drag to turn the model, scroll to zoom
 
 Printed frame parts and servo, phone, battery, board, motor places come from cad/frame_parts.py (the same
 description the printed files and the simulator use). Added here, as plain shapes: wheels, casters, the three
 edge sensors, the I2C switch board, the 5 V converter, the capacitor, and the hand.
-NOT designed yet, so only stand-ins: the hand (two small servos + fingers), where the three edge sensors,
-the switch board and the capacitor sit. Several bought-part sizes are still guesses (see frame_parts.py).
+Stand-ins only: the hand (two small servos + fingers), and where the three edge sensors, the switch board and the
+capacitor sit. Several bought-part sizes are estimates (see frame_parts.py).
 """
 import math
 import os
@@ -30,13 +30,13 @@ import robot_v3 as bot
 OUT = os.path.join(HERE, "out", "asm")
 os.makedirs(OUT, exist_ok=True)
 TURN = {"x": Rot(0, 90, 0), "y": Rot(90, 0, 0), "z": Rot(0, 0, 0)}
-GROUPS = {"evelta": ("Evelta cart: 5 big + 3 small servos", "0.15 0.45 0.95 1"),
-          "robocraze": ("Robocraze cart: board, wheels, casters, converter, switch board", "0.10 0.70 0.35 1"),
-          "robu": ("Robu cart: 2 wheel motors, 3 edge sensors", "0.95 0.35 0.15 1"),
-          "later": ("Bought later: battery, standoffs", "0.75 0.60 0.10 1"),
-          "phone": ("Your iPhone 16 Pro", "0.08 0.08 0.10 1"),
-          "printed": ("Printed frame (ordered after measuring the parts)", "0.85 0.85 0.88 0.38"),
-          "todo": ("Hand: not designed yet (stand-in shape)", "0.60 0.30 0.75 0.45")}
+GROUPS = {"servos": ("Servos: 5 large + 3 small", "0.15 0.45 0.95 1"),
+          "electronics": ("Board, wheels, casters, converter, switch board", "0.10 0.70 0.35 1"),
+          "drive": ("2 wheel motors, 3 edge sensors", "0.95 0.35 0.15 1"),
+          "power": ("Battery, standoffs", "0.75 0.60 0.10 1"),
+          "phone": ("iPhone 16 Pro", "0.08 0.08 0.10 1"),
+          "printed": ("Printed frame", "0.85 0.85 0.88 0.38"),
+          "hand": ("Hand (stand-in shape)", "0.60 0.30 0.75 0.45")}
 
 
 def solid(kind, centre, size):
@@ -76,27 +76,27 @@ def pieces():
     for name, spec in fp.parts().items():
         P.append((name, "printed", spec["body"], spec["solids"]))
     for name, spec in fp.bought().items():
-        group = ("evelta" if name.startswith("servo") else "phone" if name == "phone" else "robu" if name.startswith("motor")
-                 else "robocraze" if name == "board" else "later")
+        group = ("servos" if name.startswith("servo") else "phone" if name == "phone" else "drive" if name.startswith("motor")
+                 else "electronics" if name == "board" else "power")
         P.append((name, group, spec["body"], spec["solids"]))
     add = lambda *a: P.append(a)
     for side, tag in ((1, "l"), (-1, "r")):
-        add(f"wheel_{tag}", "robocraze", "base", [("add", "cyl", (fp.WHEEL_X, side * fp.WHEEL_Y, fp.WHEEL_D / 2), (fp.WHEEL_D / 2, fp.WHEEL_W, "y"), "")])
+        add(f"wheel_{tag}", "electronics", "base", [("add", "cyl", (fp.WHEEL_X, side * fp.WHEEL_Y, fp.WHEEL_D / 2), (fp.WHEEL_D / 2, fp.WHEEL_W, "y"), "")])
     low_under = fp.LOW_TOP - fp.PLATE_T
     for i, (x, y) in enumerate(fp.CASTERS):
-        add(f"caster_{i}", "robocraze", "base", [("add", "cyl", (x, y, low_under / 2 + 3), (8.0, low_under - 6, "z"), ""),
+        add(f"caster_{i}", "electronics", "base", [("add", "cyl", (x, y, low_under / 2 + 3), (8.0, low_under - 6, "z"), ""),
                                                   ("add", "cyl", (x, y, 5.0), (5.0, 10.0, "z"), "")])
-    add("converter_5v", "robocraze", "base", [("add", "box", (45, -30, fp.LOW_TOP + 4), (30, 17, 8), "")])
-    add("switch_board", "robocraze", "base", [("add", "box", (-38, -8, fp.TOP_UNDER - 5), (21, 18, 3), "")])            # place and size: stand-in
-    add("capacitor", "robocraze", "base", [("add", "cyl", (-27, 34, fp.TOP_UNDER - 9), (5.0, 20.0, "x"), "")])           # place: stand-in
+    add("converter_5v", "electronics", "base", [("add", "box", (45, -30, fp.LOW_TOP + 4), (30, 17, 8), "")])
+    add("switch_board", "electronics", "base", [("add", "box", (-38, -8, fp.TOP_UNDER - 5), (21, 18, 3), "")])            # place and size: stand-in
+    add("capacitor", "electronics", "base", [("add", "cyl", (-27, 34, fp.TOP_UNDER - 9), (5.0, 20.0, "x"), "")])           # place: stand-in
     for i, (x, y) in enumerate(((57, 24), (57, -24), (-56, 16))):                                                      # places: stand-ins
-        add(f"edge_sensor_{i}", "robu", "base", [("add", "box", (x, y, low_under - 1.6), (11, 25, 3.2), "")])
+        add(f"edge_sensor_{i}", "drive", "base", [("add", "box", (x, y, low_under - 1.6), (11, 25, 3.2), "")])
     # hand: stand-in. Two SCS0009 (gripper turn, gripper) side by side, a block round them, two fingers
-    add("hand_block", "todo", "hand", [("add", "box", (12, 0, 0), (26, 48, 16), "")])
-    add("servo_gripturn", "evelta", "hand", [("add", "box", (12, 8, 2), (fp.C_L, fp.C_W, fp.C_T), "")])
-    add("servo_gripper", "evelta", "hand", [("add", "box", (12, -8, 2), (fp.C_L, fp.C_W, fp.C_T), "")])
-    add("finger_l", "todo", "finger_l", [("add", "box", (18, 3, 0), (32, 6, 14), "")])
-    add("finger_r", "todo", "finger_r", [("add", "box", (18, -3, 0), (32, 6, 14), "")])
+    add("hand_block", "hand", "hand", [("add", "box", (12, 0, 0), (26, 48, 16), "")])
+    add("servo_gripturn", "servos", "hand", [("add", "box", (12, 8, 2), (fp.C_L, fp.C_W, fp.C_T), "")])
+    add("servo_gripper", "servos", "hand", [("add", "box", (12, -8, 2), (fp.C_L, fp.C_W, fp.C_T), "")])
+    add("finger_l", "hand", "finger_l", [("add", "box", (18, 3, 0), (32, 6, 14), "")])
+    add("finger_r", "hand", "finger_r", [("add", "box", (18, -3, 0), (32, 6, 14), "")])
     return P
 
 
@@ -182,7 +182,7 @@ def pictures(made, lo, hi):
 
 
 def bench():
-    """The three carts laid out on the desk as they arrive: no frame yet."""
+    """The bought parts laid out on a desk, without the frame."""
     S = lambda mm: mm / 2000                                                 # full size in mm -> MuJoCo half size in m
     col = {k: v[1] for k, v in GROUPS.items()}
     items, labels = "", []
@@ -195,20 +195,20 @@ def bench():
             items += f'<geom name="{name}" type="cylinder" pos="{x} {y} {size[1] / 2000}" size="{size[0] / 2000} {S(size[1])}" rgba="{col[group]}"/>'
         if label:
             labels.append((name, label))
-    put("board", 0.0, 0.0, (65, 65, 13), "robocraze", label="driver board 65 x 65")
+    put("board", 0.0, 0.0, (65, 65, 13), "electronics", label="driver board 65 x 65")
     for i in range(5):
-        put(f"big{i}", -0.16 + 0.062 * i, 0.11, (45.4, 24.8, 32.1), "evelta", label="5 big servos 45 x 25 x 32" if i == 2 else None)
+        put(f"big{i}", -0.16 + 0.062 * i, 0.11, (45.4, 24.8, 32.1), "servos", label="5 big servos 45 x 25 x 32" if i == 2 else None)
     for i in range(3):
-        put(f"small{i}", 0.17 + 0.035 * i, 0.11, (23.2, 12.1, 25.3), "evelta", label="3 small servos 23 x 12 x 25" if i == 1 else None)
+        put(f"small{i}", 0.17 + 0.035 * i, 0.11, (23.2, 12.1, 25.3), "servos", label="3 small servos 23 x 12 x 25" if i == 1 else None)
     for i, y in enumerate((-0.10, -0.15)):
-        put(f"motor{i}", -0.17, y, (34, 12, 10), "robu", label="2 motors" if i == 0 else None)
-        put(f"wheel{i}", -0.085, y, (43, 19), "robocraze", kind="cyl", label="2 wheels 43" if i == 0 else None)
-        put(f"caster{i}", -0.01, y, (16, 14), "robocraze", kind="cyl", label="2 casters" if i == 0 else None)
+        put(f"motor{i}", -0.17, y, (34, 12, 10), "drive", label="2 motors" if i == 0 else None)
+        put(f"wheel{i}", -0.085, y, (43, 19), "electronics", kind="cyl", label="2 wheels 43" if i == 0 else None)
+        put(f"caster{i}", -0.01, y, (16, 14), "electronics", kind="cyl", label="2 casters" if i == 0 else None)
     for i in range(3):
-        put(f"sensor{i}", 0.06 + 0.03 * i, -0.10, (11, 25, 3.2), "robu", label="3 edge sensors" if i == 1 else None)
-    put("switch", 0.07, -0.16, (21, 18, 3), "robocraze", label="switch board")
-    put("converter", 0.14, -0.16, (30, 17, 8), "robocraze", label="5 V converter")
-    put("adapter", 0.22, -0.02, (95, 45, 30), "robocraze", label="12 V adapter")
+        put(f"sensor{i}", 0.06 + 0.03 * i, -0.10, (11, 25, 3.2), "drive", label="3 edge sensors" if i == 1 else None)
+    put("switch", 0.07, -0.16, (21, 18, 3), "electronics", label="switch board")
+    put("converter", 0.14, -0.16, (30, 17, 8), "electronics", label="5 V converter")
+    put("adapter", 0.22, -0.02, (95, 45, 30), "electronics", label="12 V adapter")
     xml = f"""<mujoco><asset><texture name="grid" type="2d" builtin="checker" rgb1="0.80 0.72 0.60" rgb2="0.76 0.68 0.56" width="256" height="256"/>
       <material name="desk" texture="grid" texrepeat="12 12"/></asset>
       <visual><global offwidth="1600" offheight="1000"/><headlight ambient="0.5 0.5 0.5" diffuse="0.6 0.6 0.6"/></visual>
@@ -228,7 +228,7 @@ def bench():
     for name, text in labels:
         px, py = project(cam, model.vis.global_.fovy, W, H, data.geom(name).xpos + [0, 0, 0.02])
         draw.text((px - 6 * len(text), py - 44), text, fill=(255, 255, 255), font_size=24, stroke_width=4, stroke_fill=(0, 0, 0))
-    draw.text((20, 14), "What the three carts give you on the desk (no frame, no battery yet); sizes in mm", fill=(255, 255, 255), font_size=30, stroke_width=4, stroke_fill=(0, 0, 0))
+    draw.text((20, 14), "The bought parts, without the frame and battery; sizes in mm", fill=(255, 255, 255), font_size=30, stroke_width=4, stroke_fill=(0, 0, 0))
     out = os.path.join(ROOT, "docs", "robot-bench.png")
     sheet.save(out)
     return out

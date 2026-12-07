@@ -8,6 +8,7 @@ TESTS=(
   firmware/bus/test_bus.py        # Feetech servo protocol against published packets and a fake bus (E16)
   firmware/board/test_board.py    # the board's whole loop (E17), once it is in the repository
   tools/world/test_room_to_mujoco.py  # scanned room -> MuJoCo scene, on a synthetic room (needs mujoco, numpy, pillow)
+  cad/test_viewer_data.py         # the public 3D viewer's data matches the simulator (needs mujoco, numpy)
 )
 PY=python3; [ -x .venv/bin/python ] && PY=.venv/bin/python
 failed=0; ran=0
