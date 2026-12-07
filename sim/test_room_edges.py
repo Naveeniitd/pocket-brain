@@ -8,6 +8,8 @@
     --set WHEEL_R=0.030          wheel radius (m)              --set WHEEL_Y=0.050   half the wheel spacing (m)
     --set WHEEL_TORQUE=0.08      wheel motor torque (N.m)      --set MASS.base=0.25  a part's mass (kg)
     --set PAYLOAD=0.045          carried weight in the tests (kg, default 0.100)
+    --set CASTER_LAYOUT=diamond  one caster ahead in the middle and one behind instead of two ahead + skid
+    --set CASTER_R=0.016         caster radius (m)             --set 'SHOULDER=[0.008,-0.035,0.097]'  arm mount (m)
 
 Spots are drawn (seed 0) from three sections of the free floor, by distance to anything occupied: open (>= 0.35 m),
 near (0.20-0.35 m), tight (0.12-0.20 m). Cases (pass lines registered in docs/EXPERIMENTS.md E22):
@@ -16,6 +18,8 @@ near (0.20-0.35 m), tight (0.12-0.20 m). Cases (pass lines registered in docs/EX
   sill  a door sill across the way (5, 8, 12, 15 mm) at 0.12 m/s, arm carrying: crossed 30 cm on, tilt < 15 deg
   pass  straight drive between two spots in the tight section: within 3 cm of the goal, nothing > 10 mm into a box
   sillmax  the highest sill crossed (1 mm steps) at the first open spot: a graded number to compare designs
+  turnfast full-speed spin both ways and a tight full-speed curve, arm reaching out right with the payload: tilt < 10 deg
+  stall    drive into the nearest furniture at 0.15 m/s and keep pushing 6 s: tilt < 10 deg and the body rises < 10 mm
 Also: footprint (length x width x height, arm folded, head up), mass, and the share of the weight on each wheel and caster
 (standing, arm carrying the payload): too little on the wheels means no grip to climb. All positions are TRUE simulator values.
 Writes logs/room-edges-<label>-<time>.json.
@@ -38,7 +42,7 @@ bot.set_parts("prototype")
 args = sys.argv[1:]
 ROOM = Path(args[0])
 LABEL = args[args.index("--label") + 1] if "--label" in args else "baseline"
-CASES = (args[args.index("--cases") + 1] if "--cases" in args else "spin,dash,sill,pass,sillmax").split(",")
+CASES = (args[args.index("--cases") + 1] if "--cases" in args else "spin,dash,sill,pass,sillmax,turnfast,stall").split(",")
 SETS = [args[i + 1] for i, a in enumerate(args) if a == "--set"]
 PAYLOAD = 0.100
 for s in SETS:                                                    # sim-only body changes
@@ -50,12 +54,13 @@ for s in SETS:                                                    # sim-only bod
         bot.MASS[key[5:]] = float(val)
     else:
         old = getattr(bot, key)
-        setattr(bot, key, type(old)(json.loads(val)) if isinstance(old, tuple) else float(val))
+        setattr(bot, key, type(old)(json.loads(val)) if isinstance(old, tuple) else val if isinstance(old, str) else float(val))
 FULL = 12.0 * 0.0215 / bot.WHEEL_R                              # wheel speed for 0.26 m/s at any wheel size
 NOD = math.radians(50)
 CARRY = np.array(bot.arm_angles(*bot.CARRY_AT, 0.09), float)
 FAR = next(np.array(q, float) for q in (bot.arm_angles(x / 100, bot.SHOULDER[1], 0.06) for x in range(30, 8, -1)) if q is not None)
 
+SIDE = next((np.array(q, float) for q in (bot.arm_angles(0.02, -y / 100, 0.06) for y in range(34, 8, -1)) if q is not None), FAR)
 grid = np.load(ROOM / "room-grid.npz")
 CELL, ORIGIN = float(grid["cell"]), grid["origin"]
 FREE = grid["floor"] & ~grid["occupied"]
@@ -179,6 +184,49 @@ def case_sill():
     return out
 
 
+def case_turnfast():
+    """Full-speed spin one way then the other, and a tight full-speed curve, arm reaching out to the right with the payload."""
+    out = []
+    for section, pts in SECTIONS.items():
+        for x, y in pts[:2]:
+            r = Run(x, y, free_heading(x, y), SIDE, PAYLOAD)
+            bot.wheels(r.data, -FULL, FULL)
+            bot.step(r.model, r.data, 1.2)
+            bot.wheels(r.data, FULL, -FULL)
+            bot.step(r.model, r.data, 1.2)
+            bot.wheels(r.data, FULL, 0.3 * FULL)                                # curve to the right, load on the outside... and inside
+            bot.step(r.model, r.data, 1.0)
+            bot.wheels(r.data, 0, 0)
+            bot.step(r.model, r.data, 0.6)
+            res = r.result(section=section, at=[round(x, 2), round(y, 2)])
+            res["pass"] = res["tilt_deg"] < 10 and res["deepest_mm"] <= 10
+            out.append(res)
+    return out
+
+
+def case_stall():
+    """Drive into the nearest furniture at 0.15 m/s and keep pushing 6 s (no stall stop): does it ride up or tip?"""
+    out = []
+    occ = np.argwhere(grid["occupied"])
+    for section in ("near", "tight"):
+        for x, y in SECTIONS[section]:
+            o = centre(occ[np.argmin(np.hypot(*(centre(occ) - [x, y]).T))])
+            h = math.atan2(o[1] - y, o[0] - x)
+            r = Run(x, y, h, bot.FOLD)
+            z0 = r.data.body("base").xpos[2]
+            v = 0.15 / bot.WHEEL_R
+            bot.wheels(r.data, v, v)
+            rise = 0.0
+            for _ in range(60):
+                bot.step(r.model, r.data, 0.1)
+                rise = max(rise, r.data.body("base").xpos[2] - z0)
+            bot.wheels(r.data, 0, 0)
+            res = r.result(section=section, at=[round(x, 2), round(y, 2)], rise_mm=round(rise * 1000, 1))
+            res["pass"] = res["tilt_deg"] < 10 and rise < 0.01
+            out.append(res)
+    return out
+
+
 def crosses(x, y, h, mm):
     t = mm / 1000
     ax, ay = x + 0.20 * math.cos(h), y + 0.20 * math.sin(h)
@@ -279,7 +327,7 @@ def main():
                 print("   fail:", {k: v for k, v in r.items() if k != "pass"}, flush=True)
     report["wall_s"] = round(time.time() - t0)
     out = Path("logs") / time.strftime(f"room-edges-{LABEL}-%Y%m%d-%H%M%S.json")
-    out.write_text(json.dumps(report, indent=1))
+    out.write_text(json.dumps(report, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
     print("log:", out)
 
 

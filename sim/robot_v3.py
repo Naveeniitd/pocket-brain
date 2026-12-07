@@ -90,6 +90,7 @@ DESIGN = {"hinge": "middle", "wheels": "back"}
 PHONE_MID = 0.0828                          # phone's middle above its foot hinge
 YOKE_UP = 0.085                             # nod axis above the head-turn horn face (cad/frame_parts.py NOD_UP)
 WHEEL_BACK, CASTER_FRONT = 0.030, (0.048, 0.052)       # casters were (46, +-40): wider = steadier to the sides
+CASTER_LAYOUT = "two_front"                 # "two_front": two ball casters ahead + rear skid; "diamond": one caster ahead in the middle, one behind (no skid)
 CASTER_R = 0.008                            # front ball caster radius (16 mm ball); its centre sits CASTER_R above the floor
 SKID_BACK = 0.058                           # rear anti-tip skid (a screw head 1 mm above the desk), behind the centre
 BASE_LEFT = 0.008                           # bought parts: battery (115 g of the base's 300 g) lies 20 mm left of the middle
@@ -173,6 +174,8 @@ SC = (0.023, 0.012, 0.025)                  # SCS0009 body
 
 def support_points():
     """Where the robot touches the desk (base frame), in order round the outline."""
+    if DESIGN["wheels"] == "back" and CASTER_LAYOUT == "diamond":
+        return [(CASTER_FRONT[0], 0.0), (-WHEEL_BACK, WHEEL_Y), (-SKID_BACK, 0.0), (-WHEEL_BACK, -WHEEL_Y)]
     if DESIGN["wheels"] == "back":
         return [(CASTER_FRONT[0], CASTER_FRONT[1]), (-WHEEL_BACK, WHEEL_Y), (-WHEEL_BACK, -WHEEL_Y),
                 (CASTER_FRONT[0], -CASTER_FRONT[1])]
@@ -292,7 +295,9 @@ def xml(blocks=(), payload=0.0):
             f'contype="0" conaffinity="0"/>') if payload else ""
     back = DESIGN["wheels"] == "back"
     wx = -WHEEL_BACK if back else 0.0
-    spots = ([("caster_f", CASTER_FRONT[0], CASTER_FRONT[1]), ("caster_b", CASTER_FRONT[0], -CASTER_FRONT[1])] if back
+    diamond = back and CASTER_LAYOUT == "diamond"
+    spots = ([("caster_f", CASTER_FRONT[0], 0.0), ("caster_b", -SKID_BACK, 0.0)] if diamond      # caster_b = the rear one here
+             else [("caster_f", CASTER_FRONT[0], CASTER_FRONT[1]), ("caster_b", CASTER_FRONT[0], -CASTER_FRONT[1])] if back
              else [("caster_f", CASTER_X, 0.0), ("caster_b", -CASTER_X, 0.0)])
     # priority=1: the caster's own (near zero) friction is used, so it slides like a ball caster
     casters = "".join(f'''
@@ -335,7 +340,7 @@ def xml(blocks=(), payload=0.0):
       <geom name="drum" type="cylinder" pos="0 0 0.043" size="0.064 0.026" rgba="{white if not proto else '0 0 0 0'}" mass="0" {hit}/>
       {base_looks}
 {casters}
-      {f'<geom name="skid" type="sphere" pos="-{SKID_BACK} 0 0.004" size="0.003" rgba="{grey}" mass="0.001" {hit} condim="3" priority="1" friction="0.15 0.001 0.0001"/>' if back else ''}
+      {f'<geom name="skid" type="sphere" pos="-{SKID_BACK} 0 0.004" size="0.003" rgba="{grey}" mass="0.001" {hit} condim="3" priority="1" friction="0.15 0.001 0.0001"/>' if back and not diamond else ''}
       <geom type="sphere" pos="0.062 0.02 0.03" size="0.005" rgba="{dark}" {vis}/>
       <geom type="sphere" pos="0.062 -0.02 0.03" size="0.005" rgba="{dark}" {vis}/>
       <geom type="cylinder" pos="{HEAD_AT[0]} {HEAD_AT[1]} {HEAD_AT[2] - 0.001}" size="0.024 0.001" rgba="{'0 0 0 0' if proto else blue}" {vis}/>
