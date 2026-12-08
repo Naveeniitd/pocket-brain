@@ -32,6 +32,7 @@ import robot_v3 as bot
 import test_twin_drive as twin
 
 FILM = "film" in sys.argv
+SUBTITLE = "Simulated robot in a room copied from one phone scan; true positions, no vision"
 BLOCK = dict(shape="box", dims=(0.050, 0.050, 0.040), mass=0.040, rgba="0.2 0.6 0.3 1", friction=0.6)
 
 
@@ -76,6 +77,11 @@ def main():
               objects.thing("glue stick", cx + 0.20, cy - 0.20),
               dict(BLOCK, name="toy_block", kind="toy block", x=cx - 0.18, y=cy + 0.02, yaw=0.0)]
     model, data = twin.scene(room_dir, things, cutaway=cutaway(room_dir) if FILM else None)
+    global SUBTITLE
+    if (room_dir / "similar.json").exists():                       # tools/world/similar_world.py
+        SUBTITLE = "Simulated robot in a similar room: a phone scan's layout, open 3D furniture models; true positions"
+    if (room_dir / "clean.json").exists():                         # tools/world/clean_room.py
+        SUBTITLE = "Simulated robot in a clean room built to a phone scan's size: walls, window, lights, open 3D models"
     q = data.joint("base").qpos
     q[0], q[1], q[3:7] = cx - 0.05, cy - 0.05, (1, 0, 0, 0)
     mujoco.mj_forward(model, data)
@@ -95,6 +101,11 @@ def main():
         cam.distance, cam.azimuth, cam.elevation = 1.0, 135, -50
         outside = mujoco.MjvOption()
         outside.geomgroup[:] = [1, 1, 1, 0, 0, 1]                 # robot, things, room cut away above 45 cm
+        # a room with its own lights (clean_room.py): the whole room stays in the scene, invisible (alpha 0), because a geom
+        # left out of the scene casts no shadow, and without walls and ceiling the sun and every spot reach the whole floor
+        shade = (room_dir / "clean.json").exists()
+        if shade:
+            outside.geomgroup[4] = 1
         inside = mujoco.MjvOption()
         inside.geomgroup[:] = [1, 1, 1, 0, 1, 0]                  # the whole room, as the phone would see it
         font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 30)
@@ -108,6 +119,11 @@ def main():
             bx, by, _ = bot.base_pose(d)
             cam.lookat[:] = (bx, by, 0.08)
             renderer.update_scene(d, cam, outside)
+            if shade:
+                for i in range(renderer.scene.ngeom):
+                    g = renderer.scene.geoms[i]
+                    if g.objtype == mujoco.mjtObj.mjOBJ_GEOM and m.geom_group[g.objid] == 4:
+                        g.rgba[3] = 0.0
             pic = Image.new("RGB", (1760, 720))
             pic.paste(Image.fromarray(renderer.render()), (0, 0))
             for row, (name, label) in enumerate((("phone", "Phone main camera (back)"), ("front", "Phone front camera (screen side)"))):
@@ -116,7 +132,7 @@ def main():
             draw = ImageDraw.Draw(pic)
             draw.rectangle((0, 0, 1280, 96), fill=(20, 20, 20))
             draw.text((24, 10), film["text"], font=font, fill=(255, 255, 255))
-            draw.text((24, 52), "Simulated robot in a room copied from one phone scan; true positions, no vision", font=small, fill=(170, 170, 170))
+            draw.text((24, 52), SUBTITLE, font=small, fill=(170, 170, 170))
             for row, label in enumerate(("Phone main camera (back)", "Phone front camera (screen side)")):
                 draw.rectangle((1280, 360 * row, 1760, 360 * row + 32), fill=(20, 20, 20))
                 draw.text((1290, 360 * row + 4), label, font=small, fill=(255, 255, 255))

@@ -13,6 +13,8 @@
 		019A3E202D78E74C0055F93B /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = 019A3E1F2D78E74C0055F93B /* MLXVLM */; };
 		019A3E212D78E7530055F93B /* Video.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C35372AE2D08C32D00474D34 /* Video.framework */; };
 		019A3E222D78E7530055F93B /* Video.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C35372AE2D08C32D00474D34 /* Video.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		AB00000000000000000000A1 /* MLXHuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = AB00000000000000000000B1 /* MLXHuggingFace */; };
+		AB00000000000000000000A2 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = AB00000000000000000000B2 /* Tokenizers */; };
 		C3ED544E2D790860005E20B3 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = C3ED544D2D790860005E20B3 /* MLXLMCommon */; };
 		C3ED54502D790860005E20B3 /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = C3ED544F2D790860005E20B3 /* MLXVLM */; };
 		C3ED54522D790860005E20B3 /* MLX in Frameworks */ = {isa = PBXBuildFile; productRef = C3ED54512D790860005E20B3 /* MLX */; };
@@ -21,8 +23,6 @@
 		C3ED545B2D790AD6005E20B3 /* Transformers in Frameworks */ = {isa = PBXBuildFile; productRef = C3ED545A2D790AD6005E20B3 /* Transformers */; };
 		C3ED55012D7A0A7A005E20B3 /* FastVLM.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C39BB3E62D79082A005DB8FB /* FastVLM.framework */; };
 		C3ED55022D7A0A7A005E20B3 /* FastVLM.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C39BB3E62D79082A005DB8FB /* FastVLM.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		AB00000000000000000000A1 /* MLXHuggingFace in Frameworks */ = {isa = PBXBuildFile; productRef = AB00000000000000000000B1 /* MLXHuggingFace */; };
-		AB00000000000000000000A2 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = AB00000000000000000000B2 /* Tokenizers */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -58,7 +58,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		019A3E0A2D78E6A00055F93B /* RobotBrain.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "RobotBrain.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		019A3E0A2D78E6A00055F93B /* RobotBrain.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RobotBrain.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		12FFAF3D2DC93583009C4EFA /* get_pretrained_mlx_model.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = get_pretrained_mlx_model.sh; sourceTree = "<group>"; };
 		12FFAF3E2DC93583009C4EFA /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		C35372AE2D08C32D00474D34 /* Video.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Video.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -95,7 +95,7 @@
 			exceptions = (
 				120A44852D9B05A900E244A3 /* Exceptions for "RobotBrain" folder in "RobotBrain" target */,
 			);
-			path = "RobotBrain";
+			path = RobotBrain;
 			sourceTree = "<group>";
 		};
 		C32B4A802DA4805400EF663D /* Configuration */ = {
@@ -229,7 +229,7 @@
 			fileSystemSynchronizedGroups = (
 				019A3E0B2D78E6A00055F93B /* RobotBrain */,
 			);
-			name = "RobotBrain";
+			name = RobotBrain;
 			packageProductDependencies = (
 				019A3E192D78E7370055F93B /* MLX */,
 				019A3E1B2D78E73E0055F93B /* MLXLMCommon */,
@@ -316,7 +316,7 @@
 					};
 				};
 			};
-			buildConfigurationList = C35EDB672D07699400757E80 /* Build configuration list for PBXProject "FastVLM" */;
+			buildConfigurationList = C35EDB672D07699400757E80 /* Build configuration list for PBXProject "RobotBrain" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -439,7 +439,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_ENTITLEMENTS = "RobotBrain/RobotBrain.entitlements";
+				CODE_SIGN_ENTITLEMENTS = RobotBrain/RobotBrain.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 0.1.0;
@@ -467,7 +467,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "RobotBrain/Info.plist";
+				INFOPLIST_FILE = RobotBrain/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Robot Brain";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "The robot talks to its motor board over Bluetooth";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Use camera to get live feed of images";
@@ -542,7 +542,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_ENTITLEMENTS = "RobotBrain/RobotBrain.entitlements";
+				CODE_SIGN_ENTITLEMENTS = RobotBrain/RobotBrain.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 0.1.0;
@@ -564,7 +564,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "RobotBrain/Info.plist";
+				INFOPLIST_FILE = RobotBrain/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Robot Brain";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "The robot talks to its motor board over Bluetooth";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Use camera to get live feed of images";
@@ -1081,7 +1081,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		C35EDB672D07699400757E80 /* Build configuration list for PBXProject "FastVLM" */ = {
+		C35EDB672D07699400757E80 /* Build configuration list for PBXProject "RobotBrain" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				C35EDB682D07699400757E80 /* Debug */,
@@ -1149,6 +1149,16 @@
 			package = C35EDB6A2D076A3900757E80 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
 			productName = MLXVLM;
 		};
+		AB00000000000000000000B1 /* MLXHuggingFace */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C35EDB6A2D076A3900757E80 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXHuggingFace;
+		};
+		AB00000000000000000000B2 /* Tokenizers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C3ED54592D790AC6005E20B3 /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = Tokenizers;
+		};
 		C3ED544D2D790860005E20B3 /* MLXLMCommon */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = C35EDB6A2D076A3900757E80 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
@@ -1178,16 +1188,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C3ED54592D790AC6005E20B3 /* XCRemoteSwiftPackageReference "swift-transformers" */;
 			productName = Transformers;
-		};
-		AB00000000000000000000B1 /* MLXHuggingFace */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C35EDB6A2D076A3900757E80 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
-			productName = MLXHuggingFace;
-		};
-		AB00000000000000000000B2 /* Tokenizers */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C3ED54592D790AC6005E20B3 /* XCRemoteSwiftPackageReference "swift-transformers" */;
-			productName = Tokenizers;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

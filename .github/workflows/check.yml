@@ -15,6 +15,6 @@ jobs:
         with:
           python-version: '3.12'
       - name: Python packages for the scene tests
-        run: pip install mujoco numpy pillow
+        run: pip install mujoco numpy pillow scipy pyroomacoustics==0.10.1
       - name: Hardware-free tests (reflex rules, servo bus, board loop, scene and viewer data; list in tools/check.sh)
         run: tools/check.sh

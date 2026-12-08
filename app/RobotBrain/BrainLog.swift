@@ -158,9 +158,11 @@ enum BrainLog {
             record["thermal"] = thermalNow
             record["mem_free_mb"] = memoryNow
 
+            let safe = jsonSafe(record)
             guard
+                JSONSerialization.isValidJSONObject(safe),
                 let data = try? JSONSerialization.data(
-                    withJSONObject: record, options: [.sortedKeys]),
+                    withJSONObject: safe, options: [.sortedKeys]),
                 let line = String(data: data, encoding: .utf8)
             else { return }
 
@@ -168,6 +170,19 @@ enum BrainLog {
             if let fileHandle {
                 fileHandle.write(Data((line + "\n").utf8))
             }
+        }
+    }
+
+    /// JSONSerialization RAISES an Objective-C exception on NaN or infinity: the app aborts and `try?` cannot catch it
+    /// (e.g. a keyframe's meta.json in a long open scan). Every JSON write goes through this: such numbers become null.
+    static func jsonSafe(_ value: Any) -> Any {
+        switch value {
+        case let d as Double: return d.isFinite ? d : NSNull()
+        case let f as Float: return f.isFinite ? f : NSNull()
+        case let g as CGFloat: return g.isFinite ? g : NSNull()
+        case let a as [Any]: return a.map(jsonSafe)
+        case let m as [String: Any]: return m.mapValues(jsonSafe)
+        default: return value
         }
     }
 }

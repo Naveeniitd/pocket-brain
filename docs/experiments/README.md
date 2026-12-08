@@ -34,6 +34,12 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
 | E22 | Body design variants on an edge-case bench in a scanned room | simulation | Arm mount at 35 mm: 35 mm narrower, left wheel 6.4 -> 20 % of the weight, no case worse |
 | E23 | Narrower arm mount checked in CAD and simulation | simulation | Width 222 -> 210 mm; clearance and picks hold; still crosses 3 mm cables; desk-edge reflex 0 of 200 |
 | E24 | Lift the hand before a pick | simulation | Room show 3 of 3 picked (2 of 3 without); other counts the same; small-table items pushed 0 of 12 (3 of 12) |
+| E25 | The real phone in the room copy, live | real phone + laptop | Relocalised 3 of 3; live LiDAR 2.2-4.9 cm from the scan (18.3 cm without the map); round trip 21 ms; claps not heard as "clapping" |
+| E26 | Direction of a voice from the phone's four-channel audio | real phone, synthetic rooms | No scored result yet; four-channel capture runs beside tracking; repeatability 15.5° |
+| E27 | NVIDIA's room-capture path and a guided scan | real phone scan, cloud GPU | 23.6 dB, claim not met; same input as the laptop trainer: +0.23 dB; floor covered 78 % (57 % on an earlier walk), claim not met |
+| E28 | A simulator object from one photo, sized by LiDAR | real phone scan | Hinge width 38.3 cm for 35.6 cm, claim not met; generation not run |
+| E29 | A similar room with open 3D furniture models | real phone scan + simulation | 9 of 9 pieces modelled; free floor IoU 0.72, claim not met; 8 of 20 drives reach the goal (13 in the scan copy) |
+| E30 | A clean room to a scan's size, with daylight, tube light and room sound | simulation, synthetic speech | Floor IoU 0.854; 13 of 20 drives as in the scan copy; voice direction 17.2°, place not met; light claim not met |
 
 ## E1: Gate in front of the scene model
 
@@ -712,3 +718,183 @@ are labelled as such next to the numbers. "Laptop" means the slow brain: `gemma4
     (`sim/test_small_desk.py 3`, line "most moved"; without the lift: `ROBOT_PICK_LIFT=0`).
 - **Limitations**: Simulation only. The path planner still treats the body as round, so the parked fingers still touch
   nearby items while the robot drives. The carry run that pushes another item was not examined.
+
+## E25: The real phone in the room copy, live
+
+- **Question**: Carried through the real room, does the phone find its place in the room copy from the map saved with the
+  scan, and are its position, speech and sounds fast and right enough to drive the copy live?
+- **Method**: Live mode of the app (`app/RobotBrain/LiveRoom.swift`, `BRAIN_LIVE`): the ARKit world map saved with the scan
+  is loaded for relocalisation; the pose, a sample of LiDAR points, speech recognised on the phone and sound classes from
+  Apple's sound classifier go over Wi-Fi to the laptop, which moves the simulated robot in the room copy
+  (`sim/live_room.py`, started by `tools/live/run_live.sh`). Named places come from the scan's photos, labelled by the laptop
+  model (`tools/world/landmarks.py`). LiDAR check: median distance of the live LiDAR points to the scanned mesh; baseline:
+  the same check without the saved map.
+- **Claims and pass lines**: (1) relocalised within 60 s, LiDAR check at most 5 cm and the baseline above it; (2) round trip
+  median at most 60 ms, 95th percentile at most 200 ms, at least 8 messages a second; (3) the listed sentences understood in
+  at least 4 of 5 per kind, answer at most 1.5 s after the last word (median); (4) single claps heard as "clapping" in at
+  least 4 of 5; (5) simulator real-time factor median at least 0.95, and "come here" ends 0.55-0.95 m from the person,
+  facing them within 15°, in at least 4 of 5; (6) the named nearest place is right in at least 4 of 5, judged by the person.
+- **Result** (one room; one propped and two walking runs with the map, one propped run without):
+  - (1) holds: relocalised in all three runs with the map, after 29.4 s propped and 3.2 s and 7.1 s walking; LiDAR check
+    median 2.4, 4.9 and 2.2 cm over 28, 286 and 144 checks; without the map 18.3 cm.
+  - (2) round trip median 21 ms, 95th percentile 125 ms over 1,286 messages, none lost. 7.1 messages a second overall, below
+    the line, because sending paused while the phone spoke; sending and speaking now run side by side (not re-measured).
+  - (3) "where am I" 6 of 6 and "follow me" 5 of 5 understood; "come here" and "stop" were said fewer than 5 times. Answer
+    median 1.17 s after the last word. Open questions go to the laptop model (1.1 and 2.4 s), which gets no camera picture
+    in this mode.
+  - (4) not met: single claps were classified as "slap, smack" or "finger snapping", never as "clapping"; both classes now
+    call the robot.
+  - (5) real-time factor median 1.0 (lowest 0.90). "Come here" was tried once: 0.73 m from the person, facing them.
+    Following ended 0.63-1.58 m from a person who walked where the drive map does not let the robot go.
+  - (6) not scored.
+- **Limitations**: One room, one person. Sound events were not checked against a separate count. Speech transcripts and
+  room audio stay private.
+
+## E26: Direction of a voice from the phone's four-channel audio
+
+- **Question**: With the phone fixed as the robot's head, how well do its built-in microphones, recorded as first-order
+  ambisonics (four channels: one omnidirectional and three figure-eight), give the direction and the place of a person who
+  speaks?
+- **Method**: iOS gives apps first-order ambisonics from the built-in microphones of an iPhone 16 Pro
+  (`AVCaptureDeviceInput.multichannelAudioMode = .firstOrderAmbisonics`, `app/RobotBrain/LiveFoa.swift`), streamed at 16 kHz
+  to the laptop. Direction from short-time intensity vectors in 300-3000 Hz, using frames with diffuseness below 0.7 after a
+  3 dB onset filter, weighted by energy over the sentence (`sim/voice_dir.py`); place from a floor grid with direction
+  likelihoods and a mouth-height prior. Ground truth: floor marks surveyed with the phone. The rotation from the audio axes to
+  the phone is chosen on the first sentence at two marks only; every other sentence is a test sentence. The estimator's
+  settings were fixed on synthetic rooms before any phone run.
+- **Claims**: direction median error at most 25° over at least 12 test sentences from at least 4 marks, one behind the
+  phone, and at least 30° better than "always straight ahead"; at most 15 % front-back errors; claps at most 25°; place from
+  sound at most 1.0 m and at least 30 % better than the centre of the free floor; place from the camera at most 0.25 m; the
+  spoken nearest place right in at least 60 %.
+- **Result**:
+  - No scored result yet: no session so far has kept the surveyed marks and the fixed phone in one tracking frame. The app
+    now guides the survey aloud, and the scorer refuses a run with a tracking reset (`tools/live/voice_score.py`).
+  - Four-channel capture runs beside ARKit world tracking: 4 channels at 48 kHz in the ACN/SN3D layout. All four carry
+    sound when the capture session configures the audio session itself. One of the three figure-eight channels is 12-20 dB
+    weaker than the others.
+  - The audio frame turns with how the phone is held: with the robot's own voice as a source fixed to the body, the strong
+    and the weak figure-eight channels trade places between the phone lying flat and standing upright. The axes must be
+    calibrated for each placement.
+  - With the phone fixed, three sentences from each of four places: median 15.5° between each direction and the mean of its
+    place (worst 30.6°, 12 sentences). This is repeatability, not accuracy.
+  - Synthetic (image-source room 3.75 x 4.2 x 3.1 m, synthesised speech, 24 directions): median error 5.4° at a
+    reverberation time of 0.4 s and 20 dB SNR (90th percentile 11.4°), 10.0° at 0.7 s and 10 dB. `sim/test_voice_dir.py`
+    runs on every push.
+- **Limitations**: Not yet measured against ground truth on the phone, nor on a public dataset. Room audio stays private.
+
+## E27: NVIDIA's room-capture path and a guided scan
+
+- **Question**: Does NVIDIA's path from photos to its simulator (3DGUT training and a USDZ scene for Isaac Sim), fed with
+  the phone's own poses and LiDAR, give a sharper room copy than the laptop trainer; and does a coverage map on the phone's
+  screen make the walk more complete?
+- **Method**:
+  - Scan: open scan mode with a Stop button and a coverage map on screen (`app/RobotBrain/ScanCoverage.swift`): each 25 cm
+    floor cell turns red, yellow or green as its surfaces are photographed from 1, 2 or at least 3 of 8 view directions. The
+    same measure runs offline (`tools/world/scan_coverage.py`).
+  - Export: ARKit poses and LiDAR points to a COLMAP model with one common camera and masks for the border each photo lacks
+    after the change of camera (`tools/world/scan_to_colmap.py`); the same input for msplat
+    (`tools/world/colmap_to_transforms.py`).
+  - Training: 3DGUT ([nv-tlabs/3dgrut](https://github.com/nv-tlabs/3dgrut), MCMC strategy, the loss and noise settings of its preset for metric captures, 30,000
+    steps) on a cloud NVIDIA L4 (`tools/cloud/`); every 8th photo held out; scored inside the masks
+    (`tools/world/score_heldout.py`).
+  - Brightness of the same surface in neighbouring stills, matched through LiDAR points (`tools/world/colour_consistency.py`).
+- **Claims**: (A) held-out PSNR at least 28.0 dB and SSIM at least 0.90 on a new walk; (B) the LiDAR mesh against tape
+  measurements, median error at most 2 cm; (C) the scene loads and drives in Isaac Sim; (D) the scan loses nothing and its
+  poses check to at most 0.5 cm; (E) at least 85 % of floor cells covered from at least 3 directions. Same-input comparison:
+  3DGUT at least 0.5 dB above msplat.
+- **Result**:
+  - (D) holds: a 489 s walk, 1,302 stills, none failed; poses against LiDAR depth median 0.43 cm (90th percentile 0.94 cm;
+    a wrong camera model gives 10.3 cm).
+  - (E) not met: 77.8 % covered (the phone's own map showed 79.9 %), against 56.9 % on the earlier walk without the map.
+    The cells left are in the corners.
+  - Same input (the earlier walk at 1008 x 756, 70 held-out photos): 3DGUT 22.86 dB, msplat 22.63 dB median PSNR (difference
+    +0.23 dB, 90 % bootstrap interval -0.40 to +1.14); SSIM 0.796 and 0.800; 3DGUT better on 31 of 70 photos. Not met.
+    msplat trained in 519 s on the laptop, 3DGUT in 27.6 min on the L4.
+  - (A) not met: 23.60 dB median (12.58-32.50), SSIM 0.766, 163 held-out photos; by height band 25.44 (low), 23.34
+    (middle) and 22.89 dB (high). 3DGUT also writes a USDZ scene that Isaac Sim reads (236 MB for the earlier walk).
+  - Brightness of the same surface differs between neighbouring stills by 2.8 % (median; 29 % of pairs above 5 %) on the new
+    walk and 3.8 % (40 %) on the earlier one; colour balance is steady. Not corrected before training.
+  - (B) and (C) not measured.
+- **Limitations**: One room; one training run per arm on an L4 GPU (24 GB). The held-out photos include blurred ones.
+
+## E28: A simulator object from one photo, sized by LiDAR
+
+- **Question**: Can an image-to-3D model turn one photo from the scan into a simulator object, placed and sized in metres by
+  the phone's own LiDAR and pose, that matches the real object better than a box?
+- **Method**: One open laptop on a bed in the scan; reference sizes from the maker's [specification page](https://www.apple.com/macbook-pro/specs/) (35.57 x 24.81 cm).
+  Cut-out by rembg; base and lid planes from the LiDAR points by RANSAC (1 cm); the hinge width is the extent of both
+  planes' points along their intersection (`tools/world/cousin.py`, checked on a synthetic laptop by
+  `tools/world/test_cousin.py`). Generator: [TRELLIS](https://github.com/microsoft/TRELLIS) image-large (MIT) in a container on a cloud GPU (`tools/cloud/trellis/`).
+- **Claims**: (1) the generator runs on the GPU; (2) width to depth within 5 % of the specification; (3) the hinge width
+  from LiDAR within 2.0 cm of 35.57 cm; (4) the generated mesh fits the LiDAR points closer than the best-fit box; (5) the
+  object rests and can be pushed in MuJoCo.
+- **Result**:
+  - (3) not met: 38.26 cm from all depth pixels, 28.71 cm from the high-confidence ones only. The base is flat to 0.23 cm
+    (median residual), but the depth over the dark glass screen is a smooth fill (0.91 cm median residual, 87 % of its
+    pixels at medium confidence) that tilts the hinge axis; the high-confidence pixels cover only part of the laptop.
+  - (1), (2), (4) and (5) not run.
+- **Limitations**: One object from one view; a dark glass surface is a hard case for the phone's LiDAR.
+
+## E29: A similar room with open 3D furniture models
+
+- **Question**: Can the scanned room's furniture be replaced by similar open 3D models, keeping the layout, so the robot is
+  tested among real-looking furniture instead of scan voxels?
+- **Method**: Furniture parts of the scan (5 cm voxels of mesh triangles not labelled wall, floor, ceiling, door or window),
+  named by the laptop model from the scan's photos. Per part, up to 6 [Objaverse 1.0](https://huggingface.co/datasets/allenai/objaverse) models of the same kind with a CC-BY 4.0
+  or CC0 licence; the one whose proportions fit best is scaled into the part's box (`tools/world/similar_world.py`).
+  Collision: the box; look: the model.
+- **Claims**: (1) every named piece gets a licensed model; (2) the free floor overlaps the scan copy's with IoU at least
+  0.90; (3) the laptop model names each placed model correctly in at least 80 %; (4) in 20 drives none goes more than 1 cm
+  into a box, all stay upright, and the share reaching the goal is within 10 points of the scan copy.
+- **Result** (simulated robot):
+  - (1) holds: 9 of 9 named pieces, 8 models, all CC-BY 4.0 with author and link.
+  - (2) not met: IoU 0.724 (empty room 0.653): one rectangle per piece covers 393 floor cells of 5 cm that the scan saw free.
+  - (4) not met on reach: 8 of 20 against 13 of 20 in the scan copy; deepest 6.1 mm into a box, all upright.
+  - (3) not run. The robot's jobs work there: put down 6.5 cm from the spot, the dropped item upright, a block pushed 27 of
+    30 cm.
+- **Limitations**: Sizes are LiDAR boxes (soft bedding and things on top merge with the furniture); the front of each model
+  is a guess.
+
+## E30: A clean room to a scan's size, with daylight, tube light and room sound
+
+- **Question**: Can a room built from clean parts and open 3D models, to the size a phone scan measured, stand in for the
+  scan's mesh in robot and voice tests, with daylight through the window and the tube light where they are?
+- **Method**:
+  - Measure (`tools/world/clean_room.py measure`): the room's axes from the wall triangles; a rectilinear floor polygon of
+    three rectangles; six walls; the ceiling height (3.11 m); the window and doors from their labelled triangles; the tube
+    light's ends from two photos each and LiDAR (the two agree within 6 cm). What each thing is and its rough size are judged
+    from the photos and kept in a separate file from what is measured.
+  - Build (`... build`): walls as slabs with the openings cut, a tiled floor, doors, a barred window with sky outside,
+    curtains, a cupboard with a loft, a ceiling fan and the tube light, all made from parts by the tool; six CC-BY 4.0 models
+    from Objaverse 1.0 scaled into the judged boxes, each colliding through its own 5 cm voxels.
+  - Light (MuJoCo 4.1, checked by probes): the renderer draws at most 8 lights including the headlight, point lights draw
+    nothing, and a spot light without shadows darkens everything outside its cone. The room therefore has exactly 8 lights,
+    all spots casting shadows: sun and sky through the window; two spots into the room from the tube, two onto the wall below
+    it and one around it; and a fill without shadows. One exposure factor (0.5) scales them all.
+  - Sound (`sim/voice_room.py`): [pyroomacoustics](https://github.com/LCAV/pyroomacoustics) 0.10.1, image-source method to order 3, with the same walls (the window
+    absorbing), the furniture as boxes and database materials. First-order ambisonics as one omnidirectional and three
+    figure-eight microphones at one point (anechoic axes check: worst error 0.18°). Phone at 0.35 m, mouths at 1.55 m, 24 positions around
+    each of two phone places, synthesised speech, diffuse noise at 20 dB SNR; the estimator of E26 unchanged. Baseline: a
+    shoebox room of the floor's bounding box with the same materials.
+- **Claims and pass lines**: (1) the floor overlaps the scan's floor and ceiling cover with IoU at least 0.85; (2) no scan
+  triangle is drawn, and every judged item is a licensed asset or built from parts; (3) daylight only: the floor by the
+  window at least 1.5 times as bright as the far corner; tube light only: the wall under the tube at least 1.5 times as
+  bright as the opposite wall; window covered: at most 0.2 of the open-window brightness; (4) in 20 drives none goes more
+  than 1 cm into a box, all stay upright, and the share reaching the goal is within 10 points of the scan copy; (5) voice
+  direction median error at most 25°; place at most 1.0 m and at least 30 % better than the centre of the free floor; the
+  real shape and furniture raise the direction error by at most 10° over the shoebox.
+- **Result** (simulated robot and sound; synthesised speech):
+  - (1) holds: IoU 0.854 against the scan's floor and ceiling cover; 0.900 against a cover of the floor and the things
+    standing on it, where the floor's bounding rectangle gives 0.743. The scan's wall triangles lie a median 2.5 cm from the
+    clean walls.
+  - (2) holds: six models, all CC-BY 4.0, and parts made by the tool.
+  - (3) not met: 0.43 and 0.18; the covered window gives 0.14 (holds). At this sun height the sunlit patch falls 0.9-2.9 m
+    into the room rather than in the first metre. With the final light set (not a re-score): 0.37, 0.46 and 0.0.
+  - (4) holds: 13 of 20 reach the goal, as in the scan copy; deepest 6.6 mm into a box, all upright. The robot's jobs: put
+    down 1 mm from the spot, the dropped item upright, a block pushed 29.5 of 30 cm (1.3° off line).
+  - (5) direction holds: median 17.2° over 48 positions (90th percentile 111°); shoebox 19.7°. Place not met: 0.85 m against
+    0.93 m for the centre of the free floor (8 % better). Where the armchair or the table blocks the line from the phone to
+    the mouth (5 positions), the heard direction is reversed front to back (median 156°).
+- **Limitations**: Furniture kinds and sizes are judged from photos; the fan's place and the sun's direction are set, not
+  measured. MuJoCo's renderer has no light bounce. The simulated sound has no late reverberation (image-source order 3).
+  Synthesised speech, one seed.

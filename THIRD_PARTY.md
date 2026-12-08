@@ -33,3 +33,27 @@ None of this is stored in the repository (except where noted); each keeps its ow
 ## Scanned objects (downloaded by `tools/sim/get_scanned_objects.sh`, not in this repository)
 28 objects from Google Scanned Objects (Google Research, CC BY 4.0), in the MuJoCo form made by Kevin Zakka:
 https://github.com/kevinzakka/mujoco_scanned_objects (commit 6ff8d27). The picture `docs/sim-scanned-objects.jpg` shows them.
+
+## 3D furniture models (Objaverse 1.0, downloaded by `tools/world/similar_world.py`, not in this repository)
+Objaverse 1.0 (https://huggingface.co/datasets/allenai/objaverse, ODC-By 1.0); only models whose own licence is CC-BY 4.0 or
+CC0 are used. The clean room's picture `docs/clean-room-light.jpg` and film `docs/sim-clean-room.mp4` show these six, each
+licensed CC-BY 4.0 and scaled and placed by `tools/world/clean_room.py`:
+| Model | Author | Link |
+|---|---|---|
+| Bed | rizkikinur | https://sketchfab.com/3d-models/d7fcaa3e8c844418a38b721c325bb2af |
+| Square Table | LeighIria | https://sketchfab.com/3d-models/908d57cd384c4f7986741724bac5a005 |
+| low-poly chair | zhannigo | https://sketchfab.com/3d-models/aed497978aa441499e49fc72cdefed2b |
+| LPUVW | HannaPachurka | https://sketchfab.com/3d-models/da6d646358d1451fa751f1a9141290a3 |
+| [CC0] Bookshelf with books | adadadad5252341 | https://sketchfab.com/3d-models/961af2daa6344e4fba0c7a4c92ff91f8 |
+| 辦公桌 | s.r.sin | https://sketchfab.com/3d-models/7f92080d86484d81b8dd30317bb28586 |
+
+Walls, doors, the window, curtains, the fan, the tube light and all textures of the clean room are made by
+`tools/world/clean_room.py`.
+
+## Tools used by the room and sound experiments (installed separately, never committed)
+| What | From | Licence | Used for |
+|---|---|---|---|
+| pyroomacoustics 0.10.1 | https://github.com/LCAV/pyroomacoustics | MIT | simulated room sound (`sim/voice_room.py`) |
+| 3dgrut (3DGUT) | https://github.com/nv-tlabs/3dgrut | Apache-2.0 | room splat training on a cloud GPU (`tools/cloud/`) |
+| TRELLIS | https://github.com/microsoft/TRELLIS | MIT | image-to-3D container (`tools/cloud/trellis/`) |
+| rembg | https://github.com/danielgatis/rembg | MIT | cut-out of an object in a photo |

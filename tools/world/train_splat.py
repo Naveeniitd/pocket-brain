@@ -1,6 +1,11 @@
 """Train a Gaussian splat of a scanned room on the Mac's GPU (msplat, Metal) and score it on held-out photos.
 
     .venv/bin/python tools/world/train_splat.py <splat-data folder> [--iterations 7000] [--test-every 8] [--downscale 2]
+        [--out <folder>, default <data>/../splat] [--save-renders <folder>]
+
+--save-renders: every held-out render as 00000.png, 00001.png ... in held-out order (as 3dgrut's ours_<step>/renders), to be
+scored by tools/world/score_heldout.py with the masks. Data from tools/world/colmap_to_transforms.py = the same photos and split
+as NVIDIA 3DGUT; use --out there, so the splat/ of an earlier run is not overwritten.
 
 The splat-data folder comes from tools/world/scan_to_splat_data.py. Every `test-every`-th photo is held out of training;
 PSNR / SSIM / L1 on those photos are msplat's own evaluation. Output next to the data folder, in ../splat/:
@@ -32,7 +37,8 @@ def main():
     iterations = int(sys.argv[sys.argv.index("--iterations") + 1]) if "--iterations" in sys.argv else 7000
     test_every = int(sys.argv[sys.argv.index("--test-every") + 1]) if "--test-every" in sys.argv else 8
     downscale = float(sys.argv[sys.argv.index("--downscale") + 1]) if "--downscale" in sys.argv else 1.0
-    out = data.parent / "splat"
+    out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else data.parent / "splat"
+    save_renders = Path(sys.argv[sys.argv.index("--save-renders") + 1]) if "--save-renders" in sys.argv else None
     out.mkdir(parents=True, exist_ok=True)
 
     doc = json.loads((data / "transforms.json").read_text())
@@ -70,6 +76,12 @@ def main():
         if real.shape != render.shape:
             real = np.asarray(Image.fromarray((real * 255).astype(np.uint8)).resize(render.shape[1::-1])) / 255
         Image.fromarray((np.concatenate([real, render], axis=1) * 255).astype(np.uint8)).save(out / f"heldout-{k}.jpg", quality=90)
+
+    if save_renders is not None:
+        save_renders.mkdir(parents=True, exist_ok=True)
+        for k in range(dataset.num_test):
+            render = np.clip(trainer.render(k, use_test=True), 0, 1)
+            Image.fromarray((render * 255 + 0.5).astype(np.uint8)).save(save_renders / f"{k:05d}.png")
 
     result = {"data": str(data), "iterations": iterations, "train_photos": dataset.num_train, "test_photos": dataset.num_test,
               "test_every": test_every, "downscale": downscale, "splats": trainer.splat_count, "train_seconds": round(seconds, 1),

@@ -53,6 +53,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
     private var skippedMoving = 0
     private var v2 = false                                      // scan v2: high-resolution stills, guidance on screen
     private var stillInFlight = false, stillFailed = 0, skippedBusy = 0
+    private var skippedNonFinite = 0                            // photos whose pose or camera numbers were NaN/infinite: not saved
     private var floorY: Float?                                  // lowest floor surface seen, world y
     private var bands = [0, 0, 0]                               // photos taken low (< 0.5 m), middle, high (> 1.2 m) above the floor
     private var captureMs: [Int] = []
@@ -62,6 +63,24 @@ final class WorldSense: NSObject, ARSessionDelegate {
     /// Scan v2 guidance for the screen ("" otherwise); written on the ARKit queue, read on the main thread.
     static func status() -> String { statusLock.lock(); defer { statusLock.unlock() }; return statusText }
     private static func setStatus(_ text: String) { statusLock.lock(); statusText = text; statusLock.unlock() }
+    // Open scan (BRAIN_WORLD=stop): no time limit; the carrier presses Stop, then puts the phone back on the mark.
+    private var open = false
+    private var stopPressed = false, stopAt: Double?
+    private var lowStorage = false
+    private static var endLeft: Double?                         // seconds until the end once Stop was pressed (screen)
+    static func secondsLeft() -> Double? { statusLock.lock(); defer { statusLock.unlock() }; return endLeft }
+    // Coverage map (scan): filled at each photo, a snapshot for the screen twice a second (ScanCoverage.swift).
+    private let coverage = ScanCoverage()
+    private var lastCoverage = -1.0
+    private static var coverageSnap: ScanCoverage.Snapshot?
+    static func coverageNow() -> ScanCoverage.Snapshot? { statusLock.lock(); defer { statusLock.unlock() }; return coverageSnap }
+    /// Main thread: the carrier pressed Stop. The return-to-the-mark phase starts on the next frame.
+    func requestStop() { queue.async { self.stopPressed = true } }
+    /// Free space on the phone, bytes (nil if unknown).
+    private func freeBytes() -> Int64? {
+        guard let folder, let v = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]) else { return nil }
+        return v.volumeAvailableCapacityForImportantUsage
+    }
 
     private lazy var folder: URL? = {
         guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
@@ -72,7 +91,8 @@ final class WorldSense: NSObject, ARSessionDelegate {
     }()
 
     func start(on session: ARSession, seconds: Double) {
-        self.seconds = seconds
+        open = seconds <= 0
+        self.seconds = open ? .greatestFiniteMagnitude : seconds
         self.session = session
         let level = BrainLog.setting("BRAIN_WORLD_SCAN") ?? "0"
         scan = level == "1" || level == "2"
@@ -115,7 +135,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
         session.delegateQueue = queue
         session.run(config)
         let f = config.videoFormat
-        BrainLog.event("world_start", ["seconds": seconds, "lidar_depth": depth, "mesh": mesh, "front_face": faceOn,
+        BrainLog.event("world_start", ["seconds": open ? 0 : seconds, "open": open, "lidar_depth": depth, "mesh": mesh, "front_face": faceOn,
                                        "picture": "\(Int(f.imageResolution.width))x\(Int(f.imageResolution.height))",
                                        "frames_per_second": f.framesPerSecond, "scan": scan, "folder": folder?.lastPathComponent ?? ""])
     }
@@ -125,7 +145,9 @@ final class WorldSense: NSObject, ARSessionDelegate {
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) { keep(anchors) }
     func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) { keep(anchors) }
     func session(_ session: ARSession, didRemove anchors: [ARAnchor]) {
-        for a in anchors { planes[a.identifier] = nil; meshes[a.identifier] = nil }
+        // A scan keeps the last mesh of each piece: ARKit drops every mesh piece when it loses sight (seen when the phone was
+        // put down on the mark at the end of a scan: 195,706 triangles to 0 in the last second).
+        for a in anchors { planes[a.identifier] = nil; if !scan { meshes[a.identifier] = nil } }
     }
     private func keep(_ anchors: [ARAnchor]) {
         for a in anchors {
@@ -201,25 +223,41 @@ final class WorldSense: NSObject, ARSessionDelegate {
             if scan, !cameraLocked, t > WorldSense.stillSeconds { lockCamera() }
             // A keyframe: the first good view, then whenever the phone moved 0.25 m or turned 25 degrees since the last one
             // (scan: 8 cm or 6 degrees, and only while it moves slowly enough for a sharp photo).
-            let limit = scan ? 900 : 80, move: Float = scan ? 0.08 : 0.25, turn: Float = scan ? 6 : 25
+            // An open scan (several rooms) may take many more photos; it stops taking them when the phone is nearly full.
+            let limit = lowStorage ? keyframes : scan ? (open ? 8000 : 900) : 80, move: Float = scan ? 0.08 : 0.25, turn: Float = scan ? 6 : 25
             // BRAIN_WORLD_SCAN_BENCH=1 (desk test, phone not moving): a photo every second as if it had moved.
             let benchDue = bench && t - lastKeyTime >= 1
             if keyframes < limit, benchDue || (keyPose.map({ simd_distance($0.columns.3, pose.columns.3) > move || Self.angle($0, pose) > turn }) ?? true) {
                 if scan, speedNow > 0.6 || turnNow > 45 || pending > 4 {
                     skippedMoving += 1
                 } else if v2 {
-                    if stillInFlight { skippedBusy += 1 } else { requestStill(t); keyPose = pose; lastKeyTime = t }
+                    if stillInFlight { skippedBusy += 1 } else { requestStill(t); keyPose = pose; lastKeyTime = t; coverage.add(frame) }
                 } else {
                     saveKeyframe(frame, t)
                     keyPose = pose
+                    if scan { coverage.add(frame) }
                 }
+            }
+            if scan, t - lastCoverage >= 0.5 {
+                let snap = coverage.snapshot(pose)
+                Self.statusLock.lock(); Self.coverageSnap = snap; Self.statusLock.unlock()
+                lastCoverage = t
             }
         }
 
         if v2 {
             let slow = speedNow > 0.35 || turnNow > 30
             let height = floorY.map { String(format: "%.1f m up", pose.columns.3.y - $0) } ?? "floor not seen yet"
-            Self.setStatus("\(slow ? "SLOWER  " : "")\(keyframes) photos, \(height)\nlow \(bands[0])  middle \(bands[1])  high \(bands[2])")
+            Self.setStatus("\(slow ? "SLOWER  " : "")\(keyframes) photos, \(height)\nlow \(bands[0])  middle \(bands[1])  high \(bands[2])"
+                           + (lowStorage ? "\nPHONE FULL: no more photos, press Stop" : ""))
+        }
+        if open, stopPressed, stopAt == nil {
+            stopAt = t + WorldSense.returnSeconds
+            seconds = stopAt!
+            BrainLog.event("world_stop_pressed", ["t_s": (t * 10).rounded() / 10, "keyframes": keyframes, "path_m": Self.r2(pathM)])
+        }
+        if let stopAt {
+            Self.statusLock.lock(); Self.endLeft = max(0, stopAt - t); Self.statusLock.unlock()
         }
         if t - lastTick >= 1 {
             let p = pose.columns.3
@@ -234,6 +272,16 @@ final class WorldSense: NSObject, ARSessionDelegate {
                 "mesh_triangles": meshes.values.reduce(0) { $0 + $1.geometry.faces.count },
                 "faces": faces, "keyframes": keyframes]
             if let depth = frame.sceneDepth { tick["centre_depth_mm"] = Self.centre(depth.depthMap) }
+            if scan, let snap = Self.coverageNow() {
+                tick["coverage_cells"] = snap.seen; tick["covered_share"] = (snap.covered * 1000).rounded() / 1000
+            }
+            if scan, let free = freeBytes() {
+                tick["free_mb"] = Int(free / 1_000_000)
+                if free < 1_500_000_000, !lowStorage {             // keep 1.5 GB for the mesh, the map and the system
+                    lowStorage = true
+                    BrainLog.event("world_low_storage", ["free_mb": Int(free / 1_000_000), "keyframes": keyframes])
+                }
+            }
             BrainLog.event("world_tick", tick)
             lastTick = t; framesAtTick = frames
         }
@@ -337,6 +385,18 @@ final class WorldSense: NSObject, ARSessionDelegate {
 
     private func saveKeyframe(_ frame: ARFrame, _ t: Double) {
         guard let folder else { return }
+        // A pose or camera numbers with NaN/infinity are useless for the room copy, and JSON cannot hold them (BrainLog.jsonSafe).
+        let k = frame.camera.intrinsics, m = frame.camera.transform
+        let poseOK = (0..<4).allSatisfy { c in (0..<4).allSatisfy { m[c][$0].isFinite } }
+        let lensOK = (0..<3).allSatisfy { c in (0..<3).allSatisfy { k[c][$0].isFinite } }
+        guard poseOK, lensOK else {
+            skippedNonFinite += 1
+            if skippedNonFinite <= 5 {
+                BrainLog.event("world_nonfinite", ["pose_ok": poseOK, "lens_ok": lensOK, "t_s": t.isFinite ? (t * 10).rounded() / 10 : -1,
+                                                   "tracking": Self.tracking(frame.camera.trackingState), "count": skippedNonFinite])
+            }
+            return
+        }
         let name = String(format: scan ? "k%03d" : "k%02d", keyframes)
         var meta: [String: Any] = [:]
         if let depth = frame.sceneDepth {
@@ -359,7 +419,6 @@ final class WorldSense: NSObject, ARSessionDelegate {
             }
             self?.queue.async { self?.pending -= 1 }
         }
-        let k = frame.camera.intrinsics, m = frame.camera.transform
         meta["t_s"] = t
         meta["image_width"] = Int(frame.camera.imageResolution.width)
         meta["image_height"] = Int(frame.camera.imageResolution.height)
@@ -369,7 +428,8 @@ final class WorldSense: NSObject, ARSessionDelegate {
         if v2, let ms = captureMs.last { meta["capture_ms"] = ms }
         meta["fx"] = k[0][0]; meta["fy"] = k[1][1]; meta["cx"] = k[2][0]; meta["cy"] = k[2][1]
         meta["camera_transform"] = (0..<4).map { c in (0..<4).map { r in m[c][r] } }
-        if let json = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted]) {
+        let safeMeta = BrainLog.jsonSafe(meta)
+        if JSONSerialization.isValidJSONObject(safeMeta), let json = try? JSONSerialization.data(withJSONObject: safeMeta, options: [.prettyPrinted]) {
             try? json.write(to: folder.appendingPathComponent("\(name)-meta.json"))
         }
         BrainLog.event("world_keyframe", ["index": keyframes, "t_s": (t * 10).rounded() / 10])
@@ -431,7 +491,7 @@ final class WorldSense: NSObject, ARSessionDelegate {
             "top_speed_m_s": Self.r2(topSpeed), "top_turn_deg_s": Int(topTurn),
             "planes": planeCounts(), "mesh_pieces": meshes.count, "mesh_vertices": mesh.vertices, "mesh_triangles": mesh.triangles,
             "keyframes": keyframes, "scan": scan, "scan_v2": v2, "skipped_moving": skippedMoving, "skipped_busy": skippedBusy,
-            "stills_failed": stillFailed, "height_bands_low_mid_high": bands, "floor_seen": floorY != nil,
+            "stills_failed": stillFailed, "skipped_nonfinite": skippedNonFinite, "height_bands_low_mid_high": bands, "floor_seen": floorY != nil,
             "capture_ms_median": captureMs.sorted().dropFirst(captureMs.count / 2).first ?? -1, "capture_ms_max": captureMs.max() ?? -1, "front_face": faceOn, "most_faces": mostFaces,
             "face_share": (Double(framesWithFace) / Double(max(frames, 1)) * 1000).rounded() / 1000,
             "folder": folder?.lastPathComponent ?? ""]
@@ -439,6 +499,10 @@ final class WorldSense: NSObject, ARSessionDelegate {
             // If the phone was put back where it started, this is the drift of the position tracking.
             summary["end_to_start_mm"] = Int(simd_distance(first.columns.3, last.columns.3) * 1000)
             summary["end_to_start_turn_deg"] = Self.r2(Self.angle(first, last))
+        }
+        if scan, let last {
+            let snap = coverage.snapshot(last)
+            summary["coverage_cells"] = snap.seen; summary["covered_share"] = (snap.covered * 1000).rounded() / 1000
         }
         let began = Date()
         session.getCurrentWorldMap { [folder] map, error in
@@ -451,6 +515,12 @@ final class WorldSense: NSObject, ARSessionDelegate {
                 summary["saved_map_error"] = error?.localizedDescription ?? "no map"
             }
             BrainLog.event("world_summary", summary)
+            // summary.json last: when it is there, every other file of the scan is complete (tools/world/carry.sh waits for it).
+            let safeSummary = BrainLog.jsonSafe(summary)
+            if let folder, JSONSerialization.isValidJSONObject(safeSummary),
+               let data = try? JSONSerialization.data(withJSONObject: safeSummary, options: [.sortedKeys]) {
+                try? data.write(to: folder.appendingPathComponent("summary.json"))
+            }
             BrainLog.event("bench_done", ["world_seconds": Int(t)])
             BrainLog.flush()
             exit(0)
@@ -476,20 +546,27 @@ struct WorldSenseView: UIViewRepresentable {
 }
 
 /// The view plus a line that tells the carrier what to do: keep still, walk, put it back.
+/// seconds <= 0 (BRAIN_WORLD=stop): no time limit; a Stop button (asks once more) starts the "put me back on the mark" phase.
 struct WorldSenseScreen: View {
     let seconds: Double
     @State private var began = Date()
     @State private var buzzed = false
+    @State private var asking = false
+    @State private var stopped = false
+    private var open: Bool { seconds <= 0 }
     var body: some View {
         ZStack(alignment: .top) {
             WorldSenseView(seconds: seconds).ignoresSafeArea()
             TimelineView(.periodic(from: .now, by: 0.5)) { now in
-                let t = now.date.timeIntervalSince(began), left = Int(seconds - t)
-                let back = t > seconds - WorldSense.returnSeconds
+                let t = now.date.timeIntervalSince(began)
+                let openLeft = WorldSense.secondsLeft()
+                let left = open ? Int((openLeft ?? Double(WorldSense.returnSeconds + 99)).rounded(.up)) : Int(seconds - t)
+                let back = open ? openLeft != nil : t > seconds - WorldSense.returnSeconds
+                let walk = open ? String(format: "Walk slowly  %d:%02d", Int(t) / 60, Int(t) % 60) : "Walk slowly  \(left) s"
                 let status = WorldSense.status()
                 VStack(spacing: 10) {
                 Text(t < WorldSense.stillSeconds ? "Keep me still on the mark"
-                     : left <= 3 ? "Keep still" : back ? "Put me back on the mark  \(left) s" : "Walk slowly  \(left) s")
+                     : back && left <= 3 ? "Keep still" : back ? "Put me back on the mark  \(left) s" : walk)
                     .font(.system(size: 30, weight: .bold)).foregroundStyle(.white)
                     .padding(14).background(back ? Color.red.opacity(0.8) : Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
                     .padding(.top, 70)
@@ -501,6 +578,26 @@ struct WorldSenseScreen: View {
                         .multilineTextAlignment(.center).padding(10)
                         .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
                 }
+                if !back, t >= WorldSense.stillSeconds, let snap = WorldSense.coverageNow() {
+                    ScanCoverageMap(snap: snap)
+                }
+                }
+            }
+            if open, !stopped {
+                VStack {
+                    Spacer()
+                    Button { asking = true } label: {
+                        Text("Stop scan").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity).padding(.vertical, 20)
+                            .background(Color.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 18))
+                    }
+                    .padding(.horizontal, 30).padding(.bottom, 50)
+                }
+                .confirmationDialog("Is every room covered?", isPresented: $asking, titleVisibility: .visible) {
+                    Button("Stop and save", role: .destructive) { stopped = true; WorldSense.shared.requestStop() }
+                    Button("Keep scanning", role: .cancel) {}
+                } message: {
+                    Text("After this, put the phone back on the mark where you started and keep it still.")
                 }
             }
         }

@@ -159,7 +159,7 @@
 <body>
 
 <nav class="nav"><div class="wrap"><b>Pocket Brain</b>
-  <div class="links"><a href="#results">Results</a><a href="#room">Room</a><a href="#body">Body</a><a href="#films">Films</a><a href="#experiments">Experiments</a>
+  <div class="links"><a href="#results">Results</a><a href="#room">Room</a><a href="#voice">Voice</a><a href="#body">Body</a><a href="#films">Films</a><a href="#experiments">Experiments</a>
     <a href="#limits">Limitations</a><a href="https://github.com/Naveeniitd/pocket-brain">Code</a></div></div></nav>
 
 <header class="wrap hero">
@@ -220,6 +220,9 @@
     <div><strong><mark>28 ms</mark></strong><p>What the phone-to-laptop link costs<small>Median added delay over Wi-Fi.</small></p><span class="tag">real phone</span></div>
     <div><strong><mark>50 ms</mark></strong><p>Bluetooth round trip, phone to board<small>Median over three 60 s runs to a stand-in board on a laptop; 95th percentile 82 to 85 ms. Every command frame sent was accepted, and a staged 1 s silence stopped the wheels.</small></p><span class="tag sim">real phone, stand-in board</span></div>
     <div><strong><mark>0.39 cm</mark></strong><p>Camera poses of a room scan, checked against LiDAR depth<small>One walk with the phone gives a copy of an indoor room for the simulator; the simulated robot drove 20 of 20 times without entering walls or furniture. A Gaussian splat of the room renders held-out views at 24.2 dB PSNR, below the 25 dB target.</small></p><span class="tag sim">real phone scan, simulated robot</span></div>
+    <div><strong><mark>2.2 to 4.9 cm</mark></strong><p>Finds its place in a scanned room, live<small>In the room with the map saved by the scan (one run propped, two carried), the phone relocalised in 3 of 3 runs (3.2 to 29.4 s), and its live LiDAR points lay 2.2 to 4.9 cm from the scanned room (18.3 cm without the map). Round trip to the laptop 21 ms; spoken commands answered 1.17 s after the last word.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>15.5°</mark></strong><p>Hears which way a voice comes from<small>Four-channel spatial audio from the built-in microphones runs beside position tracking. With the phone fixed, sentences from one place were heard within 15.5° of each other (median of 12). Accuracy against surveyed marks is not scored yet.</small></p><span class="tag">real phone</span></div>
+    <div><strong><mark>78 %</mark></strong><p>Of the floor covered by a guided scan<small>A coverage map on the phone's screen: 1,302 stills in 489 s, none failed, poses 0.43 cm. 78 % of the floor was seen from 3 or more directions, against 57 % on an earlier walk without the map; the target was 85 %.</small></p><span class="tag">real phone</span></div>
   </div>
 
   <div class="group-title"><h3>In simulation and protocol tests</h3><span class="tag sim">simulated</span></div>
@@ -232,6 +235,8 @@
     <div><strong><mark>12 of 12</mark></strong><p>Points at the thing you name, from its own low view<small>Simulator pictures of scanned real things, both the phone's model and the laptop's. With plain shapes instead it was 5 and 6 of 12.</small></p><span class="tag sim">real phone, simulated scene</span></div>
     <div><strong><mark>46 %</mark></strong><p>Of the ESP32's program flash used<small>The motor-board program (Bluetooth LE and the control loop) compiles: 604 kB of 1,311 kB flash, 37 kB of 328 kB RAM. Compile check only.</small></p><span class="tag sim">compile check</span></div>
     <div><strong><mark>0.1 to 0.4 mm</mark></strong><p>Arm reach error<small>Inside the usable area.</small></p><span class="tag sim">simulated</span></div>
+    <div><strong><mark>0.854</mark></strong><p>A clean room built to a scan's size<small>Floor overlap (IoU) with the scan; walls a median 2.5 cm from the scan's. Parts made by the tool and six open 3D models, daylight through the window, the tube light where it hangs. 13 of 20 drives reach the goal, as in the scan copy.</small></p><span class="tag sim">simulated</span></div>
+    <div><strong><mark>17.2°</mark></strong><p>Direction of a voice in that room<small>Simulated four-channel sound, synthesised speech, 48 positions: median error 17.2°, against 19.7° in a shoebox room. Where furniture blocks the line to the mouth, the voice is heard from the opposite side. Place from sound: 0.85 m off, only 8 % better than the room's centre.</small></p><span class="tag sim">simulated</span></div>
   </div>
 
   <div class="pair">
@@ -297,13 +302,62 @@
     <tr><td>Random drives in the copy without entering walls or furniture by more than 1 cm</td><td class="n">20 of 20, deepest 3.5 mm</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan">E19</a></td></tr>
     <tr><td>Body edge cases in the copy: spins, sudden reverses, door sills, a narrow passage, pushes into furniture</td><td>see <a href="#body">The body</a></td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e22-body-design-variants-on-an-edge-case-bench-in-a-scanned-room">E22</a></td></tr>
     <tr><td>Photo-real copy (Gaussian splat), held-out photos, target 25 dB</td><td class="n">24.2 dB; 24.1 dB with a cloud trainer; 22.6 dB from the second walk</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan">E19</a>, <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e20-room-splat-with-another-trainer-and-camera-pose-refinement">E20</a>, <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e21-higher-resolution-stills-and-a-guided-walk-for-the-room-splat">E21</a></td></tr>
+    <tr><td>Live: the real phone in the room drives the copy (saved map, LiDAR, speech)</td><td class="n">relocalised 3 of 3; LiDAR 2.2-4.9 cm from the scan; round trip 21 ms; 1.17 s from the last word to the answer; claps not classed as clapping</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e25-the-real-phone-in-the-room-copy-live">E25</a></td></tr>
+    <tr><td>NVIDIA's 3DGUT against the laptop trainer on the same input, target +0.5 dB</td><td class="n">22.86 against 22.63 dB (+0.23 dB, inside the spread)</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e27-nvidias-room-capture-path-and-a-guided-scan">E27</a></td></tr>
+    <tr><td>Guided walk with the coverage map: floor covered from 3 or more directions, target 85 %; 3DGUT held-out photos, target 28 dB</td><td class="n">78 % (57 % on an earlier walk); 23.6 dB</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e27-nvidias-room-capture-path-and-a-guided-scan">E27</a></td></tr>
+    <tr><td>Object from one photo: laptop hinge width from the phone's LiDAR, target within 2 cm of 35.6 cm</td><td class="n">38.3 cm: depth over the dark screen is a smooth fill</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e28-a-simulator-object-from-one-photo-sized-by-lidar">E28</a></td></tr>
+    <tr><td>Similar room (the scan's layout, open 3D furniture models): free floor kept, target IoU 0.90</td><td class="n">0.724; 8 of 20 drives reach the goal (13 in the scan copy)</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e29-a-similar-room-with-open-3d-furniture-models">E29</a></td></tr>
+    <tr><td>Clean room to the scan's size: floor overlap, target IoU 0.85; drives</td><td class="n">0.854; 13 of 20 reach the goal, deepest 6.6 mm</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e30-a-clean-room-to-a-scans-size-with-daylight-tube-light-and-room-sound">E30</a></td></tr>
+    <tr><td>Light in the clean room: floor by the window against the far corner, tube wall against the opposite wall, target 1.5x each</td><td class="n">not met: 0.43x and 0.18x as scored, 0.37x and 0.46x with the final light set; a covered window lets through 0.14x (0.0x)</td><td><a href="https://github.com/Naveeniitd/pocket-brain/blob/main/docs/experiments/README.md#e30-a-clean-room-to-a-scans-size-with-daylight-tube-light-and-room-sound">E30</a></td></tr>
   </table></div>
   <p class="lede">The splat is below its target, so the simulator draws the coloured mesh. On the first walk the lowest-scoring held-out
-    views are ones no training photo covered; the cause of the second walk's lower score is not isolated. The copy's size has not yet been
-    checked against tape measurements. Raw scan data (photos, depth, the mesh file) is not published.</p>
+    views are ones no training photo covered; the cause of the second walk's lower score is not isolated. On the same input NVIDIA's trainer
+    gives the same picture quality as the laptop trainer; what it adds is a scene file that NVIDIA Isaac Sim reads. The copy's size has not
+    yet been checked against tape measurements. Raw scan data (photos, depth, the mesh file) is not published.</p>
+
+  <h3 style="margin-top:44px">A clean room to the scan's size</h3>
+  <p class="lede">A scan mesh has holes and noise. A second kind of copy is built from clean parts instead, and the scan only gives the
+    measurements: the floor outline, the walls, the ceiling height (3.11 m), the window, the doors and where the tube light hangs. Walls, doors,
+    a barred window with sky outside, curtains, a cupboard with a loft, a ceiling fan and the tube light are made by the tool; six open 3D models
+    (Objaverse, CC-BY 4.0) stand in for the furniture, scaled to sizes judged from the scan's photos. Daylight enters through the window and
+    casts the bars' shadows on the floor; the tube light hangs where the scan shows it. The measured light ratios fall short of their targets
+    (table above). The simulator's renderer draws at most eight lights,
+    the headlight included, so the room has exactly eight, all spots casting shadows.</p>
+  <figure style="margin-top:24px"><img src="clean-room-light.jpg" alt="The clean room under all lights, under daylight only, and under the tube light only" loading="lazy">
+    <figcaption><span class="tag sim">simulator renders</span>All lights, from the door; the same view with daylight only, the window bars'
+      shadows on the floor; the tube light only, from the window corner. The furniture models are credited in
+      <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</figcaption></figure>
+  <div class="films">
+    <figure class="wide"><video controls preload="none" poster="sim-clean-room.jpg" src="sim-clean-room.mp4"></video>
+      <figcaption><span class="tag sim">Simulated, current body, real speed</span>Three jobs in the clean room from true positions: the eraser put down
+        1 mm from its spot, the glue stick dropped and still standing, a toy block pushed 29.5 of 30 cm (1.3° off line). The room is drawn cut at
+        45 cm from outside; the phone's two camera views on the right see it whole, window included.</figcaption></figure>
+  </div>
 </div></section>
 
-<section class="sheet" id="body"><div class="wrap">
+<section class="sheet" id="voice"><div class="wrap">
+  <h2>Where is the voice?</h2>
+  <p class="lede">The phone's built-in microphones can be recorded as first-order ambisonics: four channels, one omnidirectional and three
+    figure-eight. The direction of the sound's intensity tells the robot where a person speaks from.</p>
+  <div class="pair">
+    <figure><img src="clean-room-voice.png" alt="Heard directions in the clean room from two phone places" loading="lazy">
+      <figcaption><span class="tag sim">simulated sound</span>Two phone places in the clean room (black squares, 0.35 m high), speakers at 1.55 m
+        (circles), and the direction each was heard from (lines: green within 25°, orange within 60°, red beyond). Blue: the open window.</figcaption></figure>
+    <div>
+      <h3>On the real phone</h3>
+      <p class="lede">The four-channel capture runs beside position tracking. With the phone fixed, sentences from one place are heard within
+        15.5° of each other (median of 12). The audio frame turns with how the phone is held, so the axes are calibrated for each placement.
+        Accuracy against surveyed marks is not scored yet.</p>
+      <h3 style="margin-top:28px">In the clean room</h3>
+      <p class="lede">With simulated sound (image-source method, synthesised speech, 48 positions around two phone places) the median direction
+        error is 17.2°, against 19.7° in a shoebox room of the same size. Where the armchair or the table blocks the line from the phone, 0.35 m
+        above the floor, to the mouth, the voice is heard from the opposite side, most likely because a reflection then arrives stronger than the
+        blocked direct sound. The place from sound alone is 0.85 m off, only 8 % better than guessing the room's centre.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="body"><div class="wrap">
   <h2>The body, designed by testing</h2>
   <p class="lede">All sizes live in one file of CAD code, and the simulator builds the robot from the same file. A body change is a variant run
     through the same tests on the same seed: clearance sweeps, picking and carrying, stress cases, the edge reflex, and an edge-case bench
@@ -381,7 +435,7 @@
   </div>
 </div></section>
 
-<section id="films"><div class="wrap">
+<section class="sheet" id="films"><div class="wrap">
   <h2>Films from the simulator</h2>
   <p class="lede">MuJoCo with real part weights, the same solids as the CAD, and a camera with the phone's measured field of view. Each film says
     which body it shows and how fast it plays.</p>
@@ -389,6 +443,9 @@
     <figure class="wide"><video controls preload="none" poster="sim-objects-room.jpg" src="sim-objects-room.mp4"></video>
       <figcaption><span class="tag sim">Simulated, current body</span>Tidying four things (10 to 45 g) into a row in a photographed room, from known
         positions, at 1.5 times speed. Then a 200 g bottle, beyond the tested grip: the caption says what happened. Right: the phone's back camera.</figcaption></figure>
+    <figure><video controls preload="none" poster="sim-clean-room.jpg" src="sim-clean-room.mp4"></video>
+      <figcaption><span class="tag sim">Simulated, current body</span>Jobs in a clean room built to a scan's size, with window daylight and the
+        tube light: place, drop, push, at real speed.</figcaption></figure>
     <figure><video controls preload="none" poster="sim-reflex.jpg" src="sim-reflex.mp4"></video>
       <figcaption><span class="tag sim">Simulated, current body</span>The same unsafe commands without and with the edge reflex. The stopping rule is
         the C code written for the motor board.</figcaption></figure>
@@ -406,7 +463,7 @@
   </div>
 </div></section>
 
-<section class="sheet" id="experiments"><div class="wrap">
+<section id="experiments"><div class="wrap">
   <h2>Pointing at things, on a public benchmark</h2>
   <p class="lede">The slow brain must point at things for the hand. Measured on RefSpatial-Bench, 100 questions per set, one run. The score
     is the share of answered points inside the hand-made mask. Other models' numbers are the ones published on the dataset card, not re-measured here.</p>
@@ -468,6 +525,12 @@
     <tr><td>E22</td><td>Body design variants on an edge-case bench in a scanned room</td><td>simulation</td><td>Arm mount at 35 mm: 35 mm narrower, left wheel 6.4 to 20 % of the weight, no case worse</td></tr>
     <tr><td>E23</td><td>Narrower arm mount checked in CAD and simulation</td><td>simulation</td><td>Width 222 to 210 mm; clearance and picks hold; still crosses 3 mm cables; desk-edge reflex 0 of 200</td></tr>
     <tr><td>E24</td><td>Lift the hand before a pick</td><td>simulation</td><td>Room show 3 of 3 picked (2 of 3 without); other counts the same; small-table items pushed 0 of 12 (3 of 12)</td></tr>
+    <tr><td>E25</td><td>The real phone in the room copy, live</td><td>real phone + laptop</td><td>Relocalised 3 of 3; live LiDAR 2.2-4.9 cm from the scan (18.3 cm without the map); round trip 21 ms; claps not heard as "clapping"</td></tr>
+    <tr><td>E26</td><td>Direction of a voice from the phone's four-channel audio</td><td>real phone, synthetic rooms</td><td>No scored result yet; four-channel capture runs beside tracking; repeatability 15.5°</td></tr>
+    <tr><td>E27</td><td>NVIDIA's room-capture path and a guided scan</td><td>real phone scan, cloud GPU</td><td>23.6 dB, claim not met; same input as the laptop trainer: +0.23 dB; floor covered 78 % (57 % on an earlier walk), claim not met</td></tr>
+    <tr><td>E28</td><td>A simulator object from one photo, sized by LiDAR</td><td>real phone scan</td><td>Hinge width 38.3 cm for 35.6 cm, claim not met; generation not run</td></tr>
+    <tr><td>E29</td><td>A similar room with open 3D furniture models</td><td>real phone scan + simulation</td><td>9 of 9 pieces modelled; free floor IoU 0.72, claim not met; 8 of 20 drives reach the goal (13 in the scan copy)</td></tr>
+    <tr><td>E30</td><td>A clean room to a scan's size, with daylight, tube light and room sound</td><td>simulation, synthetic speech</td><td>Floor IoU 0.854; 13 of 20 drives as in the scan copy; voice direction 17.2°, place not met; light claim not met</td></tr>
   </table></div>
 </div></section>
 
@@ -475,7 +538,9 @@
   <h2>Scope and limitations</h2>
   <ul>
     <li>Conversation and manipulation are evaluated separately; the end-to-end spoken-command pipeline is validated in simulation.</li>
-    <li>Splat rendering of a scanned room reaches 24.2 dB PSNR on held-out photos, below the 25 dB target.</li>
+    <li>Photo-real rendering of a scanned room (Gaussian splats) reaches 22.6 to 24.2 dB PSNR on held-out photos with the laptop trainer and 23.6 dB with NVIDIA's 3DGUT, below the targets.</li>
+    <li>Voice direction on the real phone is not yet scored against ground truth, and the four-channel audio frame follows how the phone is held, so each placement needs its own calibration. Simulated room sound has no late reverberation.</li>
+    <li>The clean room's furniture kinds and sizes are judged from photos; the simulator's renderer has no light bounce and draws at most eight lights.</li>
     <li>Motor-board firmware is verified in simulation and by protocol tests; hardware-in-the-loop validation is pending.</li>
     <li>The ESP32 program (Bluetooth LE and control loop) is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.</li>
     <li>The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, the hand is a stand-in shape, and servo and other bought-part dimensions (seller figures or estimates) are to be confirmed by measurement before fabrication.</li>
@@ -494,7 +559,7 @@
   <h2>Run the checks yourself</h2>
   <p class="lede">The hardware-free tests run on every push. The simulator tests need Python with MuJoCo; the commands and settings for every
     experiment are in the register.</p>
-<pre><code>tools/check.sh                              # reflex rules, servo bus, board loop, scene and 3D-viewer checks
+<pre><code>tools/check.sh                              # reflex rules, servo bus, board loop, scenes, 3D viewer, rooms and voice direction
 python sim/test_reflex.py 200               # 200 unsafe drives on a simulated desk, with and without the reflex
 python sim/test_frame_clear.py              # clearance sweeps of the printed frame: standing, head, arm, pick grid
 python sim/test_objects.py                  # pick, carry and put down everyday things
@@ -502,7 +567,7 @@ python cad/show_viewer.py                   # rebuild the 3D model page from the
 </div></section>
 
 <footer class="wrap">
-  <p>Released under the MIT License. Third-party code, models and pictures are listed in <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
+  <p>Released under the MIT License. Third-party code, models, pictures and the clean room's furniture models (CC-BY 4.0) are listed in <a href="https://github.com/Naveeniitd/pocket-brain/blob/main/THIRD_PARTY.md">THIRD_PARTY.md</a>.</p>
   <p>The 3D model page loads three.js from public CDNs.</p>
 </footer>
 

@@ -17,6 +17,7 @@ at its person, remembers them between days, and uses its hand.
 **[Interactive 3D model](https://naveeniitd.github.io/pocket-brain/viewer/)** |
 **[Experiment register](docs/experiments/README.md)** |
 **[Room copy](#a-real-room-copied-into-the-simulator)** |
+**[Where is the voice?](#where-is-the-voice)** |
 **[Films](#films)**
 
 > **Status.** The pet's mind runs on a real iPhone 16 Pro and is measured below. The body is designed and tested in
@@ -82,6 +83,10 @@ Every row says where it was measured. Methods, baselines and runs are in the [ex
 | Recovery after one slow laptop answer (staged 6 s, typed test) | 11 of 12 lines answered by the laptop brain |
 | Bluetooth link, phone to a stand-in board on a laptop (3 runs of 60 s, real radio) | 100 % of command frames accepted; round trip median 50 ms, 95th percentile 82-85 ms; a staged 1 s silence stops the wheels |
 | Room copy for the simulator from one phone scan (one indoor room; simulated robot) | camera poses agree with LiDAR depth to 0.39 cm (median); 20 of 20 drives without entering walls or furniture; splat views 24.2 dB PSNR on held-out photos |
+| Guided room scan with a coverage map on the screen | 1,302 stills in 489 s, none failed; poses 0.43 cm (median); 78 % of the floor seen from 3 or more directions (57 % on an earlier walk without the map; target 85 %) |
+| Live: the real phone in the room (one run propped, two carried) finds its place in the copy from the scan's saved map | relocalised 3 of 3 times (3.2-29.4 s); live LiDAR points 2.2-4.9 cm from the scanned room (18.3 cm without the map); round trip to the laptop 21 ms (median) |
+| Live: spoken commands while walking in that room | "where am I" 6 of 6 and "follow me" 5 of 5 understood; answer 1.17 s after the last word (median) |
+| Four-channel spatial audio (first-order ambisonics) from the built-in microphones | runs beside position tracking; sentences from one place heard within 15.5° of each other (median, 12 sentences); accuracy against ground truth not scored yet |
 
 **In simulation, protocol tests and compile checks**
 
@@ -96,6 +101,8 @@ Every row says where it was measured. Methods, baselines and runs are in the [ex
 | Servo bus code for the motor board (protocol test, no hardware) | 17 of 17 published reference packets reproduced byte for byte; 0 of 1500 corrupted replies accepted on an emulated bus |
 | Motor-board program for the ESP32 (Bluetooth LE + control loop; compile check only) | 604 kB of 1,311 kB program flash (46 %), 37 kB of 328 kB RAM (11 %) |
 | Arm reach in simulation | 0.1-0.4 mm error inside the usable area |
+| Clean room built to a scan's size from parts and open 3D models, with window daylight and the tube light | floor overlap with the scan 0.854 (IoU); walls a median 2.5 cm from the scan's; 13 of 20 drives reach the goal, as in the scan copy |
+| Direction of a voice in that room (simulated four-channel sound, synthesised speech, 48 positions) | median error 17.2° (shoebox room 19.7°); reversed front to back where furniture blocks the line to the mouth; place from sound 0.85 m, only 8 % better than the room's centre |
 
 ![The pet's faces](docs/pet-faces.png)
 
@@ -164,9 +171,61 @@ robot then works in that copy, and the real brains, the phone's own model and th
 | Body edge cases in the copy (spins, sudden reverses, door sills, a narrow passage, pushes into furniture) | see [The body](#the-body-designed-by-testing) | [E22](docs/experiments/README.md#e22-body-design-variants-on-an-edge-case-bench-in-a-scanned-room) |
 | Photo-real copy (Gaussian splat), held-out photos, target 25 dB | 24.2 dB; 24.1 dB with a cloud trainer; 22.6 dB from the second walk | [E19](docs/experiments/README.md#e19-room-copy-for-the-simulator-from-one-phone-scan), [E20](docs/experiments/README.md#e20-room-splat-with-another-trainer-and-camera-pose-refinement), [E21](docs/experiments/README.md#e21-higher-resolution-stills-and-a-guided-walk-for-the-room-splat) |
 
+| Live: the real phone in the room drives the copy (saved map, LiDAR, speech) | relocalised 3 of 3; LiDAR 2.2-4.9 cm from the scan; round trip 21 ms; 1.17 s from the last word to the answer; claps not classed as clapping | [E25](docs/experiments/README.md#e25-the-real-phone-in-the-room-copy-live) |
+| NVIDIA's 3DGUT against the laptop trainer on the same input, target +0.5 dB | 22.86 against 22.63 dB (+0.23 dB, inside the spread) | [E27](docs/experiments/README.md#e27-nvidias-room-capture-path-and-a-guided-scan) |
+| Guided walk with the coverage map: floor covered from 3 or more directions, target 85 %; 3DGUT held-out photos, target 28 dB | 78 % (57 % on an earlier walk); 23.6 dB | [E27](docs/experiments/README.md#e27-nvidias-room-capture-path-and-a-guided-scan) |
+| Object from one photo: laptop hinge width from the phone's LiDAR, target within 2 cm of 35.6 cm | 38.3 cm: depth over the dark screen is a smooth fill | [E28](docs/experiments/README.md#e28-a-simulator-object-from-one-photo-sized-by-lidar) |
+| Similar room (the scan's layout, open 3D furniture models): free floor kept, target IoU 0.90 | 0.724; 8 of 20 drives reach the goal (13 in the scan copy) | [E29](docs/experiments/README.md#e29-a-similar-room-with-open-3d-furniture-models) |
+| Clean room to the scan's size: floor overlap, target IoU 0.85; drives | 0.854; 13 of 20 reach the goal, deepest 6.6 mm | [E30](docs/experiments/README.md#e30-a-clean-room-to-a-scans-size-with-daylight-tube-light-and-room-sound) |
+| Light in the clean room: floor by the window against the far corner, tube wall against the opposite wall, target 1.5x each | not met: 0.43x and 0.18x as scored, 0.37x and 0.46x with the final light set; a covered window lets through 0.14x (0.0x) | [E30](docs/experiments/README.md#e30-a-clean-room-to-a-scans-size-with-daylight-tube-light-and-room-sound) |
+
 The splat is below its target, so the simulator draws the coloured mesh. On the first walk the lowest-scoring held-out views are
-ones no training photo covered; the cause of the second walk's lower score is not isolated. The copy's size has not yet been checked
-against tape measurements. Raw scan data (photos, depth, the mesh file) is not published.
+ones no training photo covered; the cause of the second walk's lower score is not isolated. On the same input NVIDIA's trainer
+gives the same picture quality as the laptop trainer; what it adds is a scene file that NVIDIA Isaac Sim reads. The copy's size
+has not yet been checked against tape measurements. Raw scan data (photos, depth, the mesh file) is not published.
+
+### A clean room to the scan's size
+
+A scan mesh has holes and noise. A second kind of copy is built from clean parts instead, and the scan only gives the
+measurements: the floor outline, the walls, the ceiling height (3.11 m), the window, the doors and where the tube light
+hangs. Walls, doors, a barred window with sky outside, curtains, a cupboard with a loft, a ceiling fan and the tube light are
+made by the tool; six open 3D models (Objaverse, CC-BY 4.0) stand in for the furniture, scaled to sizes judged from the
+scan's photos ([tools/world/clean_room.py](tools/world/clean_room.py)). Daylight enters through the window and casts the
+bars' shadows on the floor; the tube light hangs where the scan shows it. The measured light ratios fall short of their
+targets (table above). The simulator's renderer draws at most eight
+lights, the headlight included, so the room has exactly eight, all spots casting shadows
+([E30](docs/experiments/README.md#e30-a-clean-room-to-a-scans-size-with-daylight-tube-light-and-room-sound)).
+
+![The clean room under all lights, under daylight only, and under the tube light only](docs/clean-room-light.jpg)
+
+*Simulator renders of the clean room: all lights, from the door; the same view with daylight only (the window bars' shadows on
+the floor); the tube light only, from the window corner. The furniture models are credited in [THIRD_PARTY.md](THIRD_PARTY.md).*
+
+- [**Jobs in the clean room**](docs/sim-clean-room.mp4) (simulated, current body, real speed, true positions): the eraser put
+  down 1 mm from its spot, the glue stick dropped and still standing, a toy block pushed 29.5 of 30 cm (1.3° off line). The
+  room is drawn cut at 45 cm from outside; the phone's two camera views on the right see it whole.
+
+## Where is the voice?
+
+The phone's built-in microphones can be recorded as first-order ambisonics: four channels, one omnidirectional and three
+figure-eight. The direction of the sound's intensity tells the robot where a person speaks from
+([sim/voice_dir.py](sim/voice_dir.py)).
+
+- **On the real phone** the four-channel capture runs beside position tracking. With the phone fixed, sentences from one place
+  are heard within 15.5° of each other (median, 12 sentences). The audio frame turns with how the phone is held, so the axes
+  are calibrated for each placement. Accuracy against surveyed marks is not scored yet
+  ([E26](docs/experiments/README.md#e26-direction-of-a-voice-from-the-phones-four-channel-audio)).
+- **In the clean room**, with simulated sound (pyroomacoustics, image-source method; synthesised speech; 48 positions around
+  two phone places), the median direction error is 17.2°, against 19.7° in a shoebox room of the same size
+  ([sim/voice_room.py](sim/voice_room.py)). Where the armchair or the table blocks the line from the phone, 0.35 m above
+  the floor, to the mouth, the voice is heard from the opposite side, most likely because a reflection then arrives stronger than the
+  blocked direct sound. The place from sound alone is 0.85 m off, only 8 % better than guessing the room's centre
+  ([E30](docs/experiments/README.md#e30-a-clean-room-to-a-scans-size-with-daylight-tube-light-and-room-sound)).
+
+![Heard directions in the clean room from two phone places](docs/clean-room-voice.png)
+
+*Simulated: two phone places in the clean room (black squares, 0.35 m high), speakers at 1.55 m (circles), and the direction
+each was heard from (lines; green within 25°, orange within 60°, red beyond). Blue: the open window.*
 
 ## The body, designed by testing
 
@@ -245,6 +304,7 @@ measured field of view.
 | [Three jobs on a small crowded table](docs/sim-small-desk.mp4): a hard case, 1 of 3 placed, another item pushed | current | 4x |
 | [Jobs in a room copied from one phone scan](docs/sim-room-tasks.mp4): place, drop, push | current | 1x |
 | [Real brains (iPhone and laptop) steer the simulated robot in the room copy](docs/sim-room-brain.mp4): 3 of 3 picked, 2 put down | current | 1x, pauses for the answers |
+| [Jobs in a clean room built to a scan's size, with window daylight and the tube light](docs/sim-clean-room.mp4): place, drop, push | current | 1x |
 | [Look, point, pick](docs/sim-loop-v3.mp4) | previous | 1x |
 | [Head following a person](docs/sim-smart-head.mp4) | previous | 1x |
 | [Motor board's control loop: edge stop, speed cap, link drop](docs/sim-board.mp4) | previous | 1x |
@@ -261,7 +321,9 @@ left the classic renderer, middle MuJoCo's physically based renderer, right the 
 - The ESP32 program is compiled but not run on a board; its hardware outputs are disabled until the pin assignment is verified on the board.
 - The printed frame is checked in simulation; fasteners and cable routes are not modelled yet, the hand is a stand-in shape, and servo and other bought-part dimensions (seller figures or estimates) are to be confirmed by measurement before fabrication.
 - The parked arm sits low at the front right while the path planner treats the body as round: in simulation its fingers still touch nearby items while it drives (on a crowded table they moved at most 2.8 mm), and another item was pushed in 1 of 10 carry runs. A full reverse with a load held at full reach tips the simulated robot onto its hand.
-- Splat rendering of a scanned room reaches 24.2 dB PSNR on held-out photos, below the 25 dB target.
+- Photo-real rendering of a scanned room (Gaussian splats) reaches 22.6-24.2 dB PSNR on held-out photos with the laptop trainer and 23.6 dB with NVIDIA's 3DGUT, below the targets.
+- Voice direction on the real phone is not yet scored against ground truth, and the four-channel audio frame follows how the phone is held, so each placement needs its own calibration. Simulated room sound has no late reverberation.
+- The clean room's furniture kinds and sizes are judged from photos; the simulator's renderer has no light bounce and draws at most eight lights.
 - Pointing is evaluated on a public benchmark and on rendered scenes of scanned objects; free-space pointing is the weakest result.
 - Spoken interruption (barge-in) is not supported.
 - Language can carry over from the previous turn in mixed English/Hindi conversations.
@@ -283,8 +345,8 @@ The full register of experiments, including those whose claims were not met, is 
 | Folder | What is in it |
 |---|---|
 | `app/` | The iPhone app (Swift): the pet (`Pet*.swift`), the voice (`Kokoro/`), cameras, LiDAR, logging |
-| `tools/` | Build and run on the phone, the laptop brain server, tests and benchmarks; `tools/world/` turns a phone scan into a simulator room |
-| `sim/` | The simulated robot and its tests |
+| `tools/` | Build and run on the phone, the laptop brain server, tests and benchmarks; `tools/world/` turns a phone scan into a simulator room (mesh copy, similar room, clean room); `tools/live/` drives the room copy from the real phone; `tools/cloud/` trains room splats on a cloud GPU |
+| `sim/` | The simulated robot and its tests; voice direction (`voice_dir.py`) and room sound (`voice_room.py`) |
 | `cad/` | The printed frame and the whole-robot model, as code |
 | `firmware/` | Motor-board code (reflex layer, servo bus, command link, control loop) and its tests; `firmware/esp32/` builds it for the board with Bluetooth LE |
 | `docs/` | Project page, figures, videos and the interactive 3D model (`docs/viewer/`) |
@@ -306,6 +368,17 @@ Firmware tests need only Python and a C compiler. One command runs all of them (
 tools/check.sh
 ```
 
+A clean room from your own scan (the folder the app writes in scan mode), and the voice test in it. First write
+`build/twin/<scan>-clean/judged.json`, what each thing in the scan's photos is; the synthetic room in
+[tools/world/test_clean_room.py](tools/world/test_clean_room.py) shows the format. Then:
+
+```bash
+python tools/world/room_to_mujoco.py <scan folder>      # the mesh copy; the clean room reads its frame
+python tools/world/clean_room.py measure <scan folder> --out build/twin/<scan>-clean
+python tools/world/clean_room.py build build/twin/<scan>-clean
+python sim/voice_room.py run build/twin/<scan>-clean
+```
+
 The board program builds with [PlatformIO](https://platformio.org) (a compile check also runs on GitHub when firmware changes):
 
 ```bash
@@ -317,5 +390,5 @@ Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Licence and credits
 
 The iPhone app started from Apple's FastVLM demo app and keeps Apple's licence files in `app/`. The voice code in
-`app/RobotBrain/Kokoro/` comes from speech-swift under its own licence. Everything third-party is listed in
-[THIRD_PARTY.md](THIRD_PARTY.md). The original parts of this repository are released under the [MIT License](LICENSE).
+`app/RobotBrain/Kokoro/` comes from speech-swift under its own licence. The furniture models in the clean room's pictures and film come
+from Objaverse under CC-BY 4.0. Everything third-party, with authors and links, is listed in [THIRD_PARTY.md](THIRD_PARTY.md). The original parts of this repository are released under the [MIT License](LICENSE).

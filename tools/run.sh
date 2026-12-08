@@ -8,6 +8,10 @@
 #                                earlier, if the app quits by itself)
 #   tools/run.sh --env BRAIN_VISION_UNITS=ane --env BRAIN_MAX_GENERATIONS=25
 #                                pass experiment settings to the app
+#   tools/run.sh --detach        launch WITHOUT the console link and return: the app runs on its own (the cable may be
+#                                pulled) and its events go only to Documents/logs/brainlog-<time>.jsonl on the phone.
+#                                Needed for runs the person ends on the phone: devicectl --console forwards a kill of
+#                                devicectl to the app (its help: "Catchable signals sent to devicectl are forwarded").
 #
 # Phone must be plugged in and unlocked. Lines starting with "BRAIN " are
 # structured events; tools/summarize.py reads them.
@@ -15,11 +19,12 @@ set -euo pipefail
 source "$(dirname "$0")/config.sh"
 cd "$ROOT"
 
-build=1; seconds=0; env_pairs=()
+build=1; seconds=0; detach=0; env_pairs=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-build) build=0 ;;
     --seconds) seconds="$2"; shift ;;
+    --detach) detach=1 ;;
     --env) env_pairs+=("$2"); shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -44,12 +49,18 @@ fi
 
 log="logs/run-$(date +%Y%m%d-%H%M%S).log"
 echo "== launch (log: $log)"
-launch=(xcrun devicectl device process launch --device "$DEVICE_ID" --terminate-existing --console)
+launch=(xcrun devicectl device process launch --device "$DEVICE_ID" --terminate-existing)
+[[ $detach -eq 1 ]] || launch+=(--console)
 if [[ ${#env_pairs[@]} -gt 0 ]]; then
   env_json="$(python3 -c 'import json,sys; print(json.dumps(dict(p.split("=",1) for p in sys.argv[1:])))' "${env_pairs[@]}")"
   launch+=(--environment-variables "$env_json")
 fi
-if [[ $seconds -gt 0 ]]; then
+if [[ $detach -eq 1 ]]; then
+  "${launch[@]}" "$BUNDLE_ID" > "$log" 2>&1 || true
+  if grep -q "could not be, unlocked" "$log"; then echo "LAUNCH FAILED: the phone is locked. Unlock it and run again." >&2; exit 1; fi
+  grep -qi "launched application" "$log" || { tail -3 "$log" | cut -c1-200 >&2; echo "LAUNCH FAILED" >&2; exit 1; }
+  echo "== launched detached; events only on the phone (Documents/logs/brainlog-*.jsonl)"; exit 0
+elif [[ $seconds -gt 0 ]]; then
   "${launch[@]}" "$BUNDLE_ID" > "$log" 2>&1 &
   pid=$!
   # A locked phone makes the launch hang without printing anything. Fail fast.

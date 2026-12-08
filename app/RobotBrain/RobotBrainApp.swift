@@ -21,9 +21,13 @@ struct RobotBrainApp: App {
             } else if let frames = BrainLog.setting("BRAIN_LIDAR") {
                 // BRAIN_LIDAR=N: save N LiDAR depth pictures, then quit.
                 LidarCaptureView(frames: Int(frames) ?? 5).ignoresSafeArea()
+            } else if let seconds = BrainLog.setting("BRAIN_LIVE") {
+                // BRAIN_LIVE=N: the phone finds its place in a scanned room and streams it to the Mac's live room copy. See LiveRoom.swift.
+                LiveRoomScreen(seconds: Double(seconds) ?? 0)
             } else if let seconds = BrainLog.setting("BRAIN_WORLD") {
                 // BRAIN_WORLD=N: carry the phone for N seconds; position, room mesh, surfaces, faces. See WorldSense.swift.
-                WorldSenseScreen(seconds: Double(seconds) ?? 60)
+                // BRAIN_WORLD=stop: no time limit, the carrier presses Stop when every room is covered.
+                WorldSenseScreen(seconds: seconds == "stop" ? 0 : (Double(seconds) ?? 60))
             } else if let seconds = BrainLog.setting("BRAIN_BOARD") {
                 // BRAIN_BOARD=N: the Bluetooth link to the motor board for N seconds. See BoardLink.swift.
                 BoardLinkScreen(seconds: Double(seconds) ?? 60)

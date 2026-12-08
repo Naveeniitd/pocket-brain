@@ -13,6 +13,7 @@ Writes logs/twin-drive-<time>.json.
 """
 import json
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -35,19 +36,73 @@ def scene(room_dir, blocks=(), look="room.obj", cutaway=None, extra="", **build)
     robot_v3.build (arm, nod, payload, ...)."""
     room = (room_dir / "room.xml").read_text()
     body = room[room.index("<body name=\"room\">"): room.index("</worldbody>")]
-    mesh = f'<mesh name="room" file="{(room_dir / look).resolve()}"/>'
+    # inertia="shell": the room is static (no effect on physics), and a clean room's look is a flat floor (no volume)
+    mesh = f'<mesh name="room" file="{(room_dir / look).resolve()}" inertia="shell"/>'
+    # other things the room brings (e.g. the furniture models of a similar room, tools/world/similar_world.py): copied with
+    # their files made absolute, since the robot scene is compiled from a string
+    extra_assets = [ln.strip() for ln in room[room.index("<asset>") + 7: room.index("</asset>")].splitlines()
+                    if ln.strip() and not any(f'name="{n}"' in ln for n in ("room", "room_tex", "room_mat"))]
+    for ln in extra_assets:
+        mesh += re.sub(r'file="([^"]+)"', lambda m: f'file="{(room_dir / m.group(1)).resolve()}"', ln)
     if 'name="room_tex"' in room:                                 # coloured room (room-texture.png from room_to_mujoco.py)
         mesh += (f'<texture name="room_tex" type="2d" file="{(room_dir / "room-texture.png").resolve()}"/>'
                  '<material name="room_mat" texture="room_tex" specular="0" shininess="0"/>')
     if cutaway:
-        mesh += f'<mesh name="room_cut" file="{(room_dir / cutaway).resolve()}"/>'
+        mesh += f'<mesh name="room_cut" file="{(room_dir / cutaway).resolve()}" inertia="shell"/>'
         look_geom = body[body.index('<geom name="room_look"'):].split("/>", 1)[0] + "/>"
         cut_geom = look_geom.replace('name="room_look"', 'name="room_cut"').replace('mesh="room"', 'mesh="room_cut"')
         body = body.replace(look_geom, look_geom.replace('group="1"', 'group="4"') + "\n" + cut_geom.replace('group="1"', 'group="5"'), 1)
+        # the furniture models of a similar room are cut the same way (whole in group 4, cut in group 5)
+        for ln in extra_assets:
+            m = re.match(r'<mesh name="([^"]+)" file="([^"]+)"', ln)
+            if not m:
+                continue
+            name, src = m.group(1), room_dir / m.group(2)
+            dst = src.with_name(src.stem + "-cut.obj")
+            if not cut_obj(src, dst, CUT_TOP):
+                body = re.sub(rf'(<geom name="{name}" [^>]*?)group="1"', r'\1group="4"', body)   # nothing below the cut
+                continue
+            mesh += ln.replace(f'name="{name}"', f'name="{name}_cut"').replace(f'file="{m.group(2)}"', f'file="{dst.resolve()}"')
+            g = re.search(rf'<geom name="{name}" [^>]*?/>', body).group(0)
+            cut = g.replace(f'name="{name}"', f'name="{name}_cut"').replace(f'mesh="{name}"', f'mesh="{name}_cut"')
+            body = body.replace(g, g.replace('group="1"', 'group="4"') + "\n" + cut.replace('group="1"', 'group="5"'), 1)
+        # a clean room's walls, doors and fittings are drawn boxes / cylinders (tools/world/clean_room.py): whole in group 4,
+        # and a copy cut at the same height in group 5 that only draws (contype 0)
+        for g in re.findall(r'<geom name="[^"]+" type="(?:box|cylinder)" [^>]*?group="1"[^>]*/>', body):
+            kind = re.search(r'type="(\w+)"', g).group(1)
+            z = float(re.search(r'pos="\S+ \S+ (\S+)"', g).group(1))
+            size = [float(x) for x in re.search(r'size="([^"]+)"', g).group(1).split()]
+            hz = size[2] if kind == "box" else size[1]
+            if z + hz <= CUT_TOP:
+                continue
+            whole = g.replace('group="1"', 'group="4"')
+            if z - hz >= CUT_TOP:
+                body = body.replace(g, whole, 1)
+                continue
+            lo, hi = z - hz, CUT_TOP
+            cut = re.sub(r'name="([^"]+)"', r'name="\1_cut"', g, count=1)
+            cut = re.sub(r'pos="(\S+) (\S+) \S+"', rf'pos="\1 \2 {(lo + hi) / 2:.4f}"', cut, count=1)
+            new_size = size[:2] + [(hi - lo) / 2] if kind == "box" else [size[0], (hi - lo) / 2]
+            cut = re.sub(r'size="[^"]+"', 'size="' + " ".join(f"{x:.4f}" for x in new_size) + '"', cut, count=1)
+            cut = re.sub(r' contype="0" conaffinity="0"', "", cut).replace('group="1"', 'group="5" contype="0" conaffinity="0"')
+            body = body.replace(g, whole + "\n" + cut, 1)
     orig = bot.xml
 
     def patched(blocks=(), payload=0.0):
         text = orig(blocks, payload)
+        if 'type="skybox"' in room:                               # a clean room brings its sky: one skybox per model
+            text = re.sub(r'<texture type="skybox"[^>]*/>', "", text, count=1)
+            # ... and its own lights (window, tube): a dim headlight, and shadows over each spot's whole cone
+            head = '<visual><headlight diffuse="0.45 0.45 0.45" ambient="0.42 0.42 0.42" specular="0.1 0.1 0.1"/>'
+            assert head in text, "robot_v3 headlight changed: update test_twin_drive.scene"
+            # MuJoCo draws 8 lights in all, headlight included: the room's own headlight setting (off) replaces the robot
+            # scene's, and the robot scene's overhead light goes, so the room's 8 lights are the ones drawn
+            own = re.search(r'<headlight [^>]*/>', room)
+            own = own.group(0) if own else '<headlight diffuse="0.15 0.15 0.15" ambient="0.12 0.12 0.12" specular="0.05 0.05 0.05"/>'
+            text = text.replace(head, '<visual>' + own + '<map shadowscale="1"/><quality shadowsize="4096"/>', 1)
+            top = '<light pos="0.5 -0.3 1.5" dir="-0.3 0.2 -1" directional="true" diffuse="0.5 0.5 0.5"/>'
+            assert top in text, "robot_v3 light changed: update test_twin_drive.scene"
+            text = text.replace(top, "", 1)
         text = text.replace("</asset>", mesh + "</asset>", 1)
         # the room brings its own floor plane (room_floor): the robot scene's plane must not collide too, or every wheel and
         # caster gets two contacts at the same spot
@@ -63,6 +118,21 @@ def scene(room_dir, blocks=(), look="room.obj", cutaway=None, extra="", **build)
         return bot.build(blocks, **build)
     finally:
         bot.xml = orig
+
+
+CUT_TOP = 0.45                   # m: looks drawn for a camera from above keep only triangles below this
+
+
+def cut_obj(src, dst, top=CUT_TOP):
+    """dst = the OBJ mesh src without any triangle reaching above `top` (looks only). False if fewer than 4 triangles stay."""
+    text = Path(src).read_text().splitlines()
+    z = [float(ln.split()[3]) for ln in text if ln.startswith("v ")]
+    faces = [ln for ln in text if ln.startswith("f ") and max(z[int(x.split("/")[0]) - 1] for x in ln.split()[1:4]) <= top]
+    if len(faces) < 4:
+        return False
+    keep = [ln for ln in text if ln.startswith(("v ", "vt "))]
+    Path(dst).write_text("\n".join(keep + faces) + "\n")
+    return True
 
 
 def free_cells(grid, clear=CLEAR):
@@ -92,7 +162,8 @@ def main():
         raise SystemExit("no free floor cells with 0.20 m clearance")
     model, data = scene(room_dir)
     base_q, base_ctrl = data.qpos.copy(), data.ctrl.copy()
-    room_geoms = {g for g in range(model.ngeom) if (model.geom(g).name or "").startswith("room_box")}
+    # the scan's voxel boxes, the furniture boxes of a similar or clean room (obj<n>_box), a clean room's door / window parts
+    room_geoms = {g for g in range(model.ngeom) if re.match(r"(room_box|obj\d+_box|open\d+_(frame|leaf|loft))", model.geom(g).name or "")}
     robot_bodies = set(range(model.body("base").id, model.nbody))
     rng = np.random.default_rng(seed)
     centre = lambda c: origin + (np.asarray(c) + 0.5) * cell
